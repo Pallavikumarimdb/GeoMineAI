@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from geomine.config import LayersConfig
+from geomine.config import GA_BASELINE_ROLES, LayersConfig
 
 
 def assert_no_ga_baseline_columns(
@@ -13,9 +13,7 @@ def assert_no_ga_baseline_columns(
 ) -> None:
     """Fail if any GA baseline output layer appears as a feature column."""
     ga_layers = {
-        name.lower()
-        for name, entry in layers_cfg.layers.items()
-        if entry.role == "ga_baseline_output"
+        name.lower() for name, entry in layers_cfg.layers.items() if entry.role in GA_BASELINE_ROLES
     }
     for col in feature_columns:
         col_lower = col.lower()
@@ -24,6 +22,23 @@ def assert_no_ga_baseline_columns(
                 raise ValueError(
                     f"Leakage violation: GA baseline layer '{ga}' found in feature '{col}'."
                 )
+
+
+def assert_layer_sources(layers_cfg: LayersConfig) -> None:
+    """Enforce that feature candidates come only from IOCG_Input_Data.gdb and
+    GA baseline outputs come only from IOCG_Prospectivity.gdb.
+    """
+    for name, entry in layers_cfg.layers.items():
+        if entry.role == "feature_candidate" and entry.source_gdb != "IOCG_Input_Data.gdb":
+            raise ValueError(
+                f"Layer '{name}' has role 'feature_candidate' but source_gdb='{entry.source_gdb}' "
+                "(must be 'IOCG_Input_Data.gdb')."
+            )
+        if entry.role in GA_BASELINE_ROLES and entry.source_gdb != "IOCG_Prospectivity.gdb":
+            raise ValueError(
+                f"Layer '{name}' has GA baseline role '{entry.role}' but "
+                f"source_gdb='{entry.source_gdb}' (must be 'IOCG_Prospectivity.gdb')."
+            )
 
 
 def assert_grid_alignment(df: pd.DataFrame, grid_cell_ids: pd.Series) -> None:

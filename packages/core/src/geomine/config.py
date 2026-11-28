@@ -97,27 +97,39 @@ class LabelsConfig(BaseModel):
 
 LayerRole = Literal[
     "feature_candidate",
+    "ga_baseline_comprehensive",
+    "ga_baseline_consistent",
     "ga_baseline_output",
+    "grid_template",
     "possible_leakage",
     "label_source",
     "unusable",
 ]
 MineralComponent = Literal["source", "energy", "pathway", "deposition"]
 
+GA_BASELINE_ROLES: frozenset[str] = frozenset(
+    {"ga_baseline_output", "ga_baseline_comprehensive", "ga_baseline_consistent"}
+)
+
 
 class LayerEntry(BaseModel):
     """Role assignment for a single geodatabase layer."""
 
     role: LayerRole
+    source_gdb: str = ""
+    family: str = ""
     component: MineralComponent | None = None
+    leakage_risk: Literal["low", "possible"] = "low"
     confidence: Literal["high", "medium", "low"] = "medium"
     reason: str = ""
+    notes: str = ""
 
 
 class LayersConfig(BaseModel):
     """Mapping from layer name to its assigned role."""
 
     layers: dict[str, LayerEntry] = Field(default_factory=dict)
+    inventory_errors: dict[str, str] = Field(default_factory=dict)
 
 
 class BaselineWeightsConfig(BaseModel):

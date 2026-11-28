@@ -1,8 +1,9 @@
-"""Inventory of Geoscience Australia GDB layers and Appendix A Excel workbook."""
+"""Inventory of Geoscience Australia GDB layers, shapefiles, and Appendix A Excel."""
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -12,22 +13,70 @@ import yaml
 from geomine.cache import compute_step_key, is_step_cached, write_step_cache
 from geomine.config import LayerEntry, load_config
 from geomine.io.download import find_all_gdb_paths
-from geomine.io.gdb import LayerMetadata, inspect_all_gdb_layers
+from geomine.io.gdb import LayerMetadata, inspect_all_gdb_layers, inspect_zip_shapefiles
+
+# Layers whose buffers, thresholds, or cutoffs were subjectively chosen or calibrated
+# by the GA assessment team (see Metadata Statement180920.docx Lineage).
+_SUBJECTIVE_TUNED_LAYERS = frozenset(
+    {
+        "s2",
+        "s3a",
+        "s3b",
+        "s5",
+        "d1a",
+        "d1b",
+        "d1c",
+        "d2a",
+        "d2b",
+        "d2c",
+        "d2d",
+        "p1",
+        "p2a",
+        "p2b",
+        "t1b1",
+        "t1b2",
+        "t1b3",
+        "t1b4",
+        "t1c1",
+        "t1c2",
+        "t1c3",
+        "t1c4",
+        "t2",
+    }
+)
 
 
-def load_criteria_descriptions(raw_dir: Path) -> dict[str, str]:
-    """Load official GA criterion descriptions from `IOCG Assessment Criteria Table.xlsx`."""
+def load_criteria_table(raw_dir: Path) -> list[dict[str, str]]:
+    """Load criterion codes, dataset names, and descriptions from GA Criteria Table."""
     matches = list(raw_dir.rglob("IOCG Assessment Criteria Table.xlsx"))
     if not matches:
-        return {}
+        return []
     df = pd.read_excel(matches[0], sheet_name="TISA IOCG ASSESSMENT", header=None)
-    desc: dict[str, str] = {}
+    rows: list[dict[str, str]] = []
     for _, row in df.iterrows():
         ds = str(row.iloc[3]).strip() if pd.notna(row.iloc[3]) else ""
         mappable = str(row.iloc[7]).replace("\n", " ").strip() if pd.notna(row.iloc[7]) else ""
-        if ds and mappable and ds != "Dataset_name":
-            desc[ds.lstrip("^*").lower()] = mappable
-    return desc
+        if ds and ds != "Dataset_name":
+            rows.append(
+                {
+                    "raw_code": ds,
+                    "code": ds.lstrip("^*").lower(),
+                    "mappable": mappable,
+                }
+            )
+    return rows
+
+
+def infer_family(layer_name: str) -> str:
+    """Map a layer name to its mineral-system criterion family (e.g. T1b1 -> T1b)."""
+    code = layer_name.removesuffix("_norm_int")
+    m = re.match(r"^(T1[bc])\d+$", code, flags=re.IGNORECASE)
+    if m:
+        return m.group(1)
+    m2 = re.match(r"^([SDPT]\d+)[a-z]$", code, flags=re.IGNORECASE)
+    if m2:
+        return m2.group(1)
+    return code
 
 
 def inspect_excel_workbook(xlsx_path: Path) -> dict[str, Any]:
@@ -55,137 +104,178 @@ def propose_layer_role(
     gdb_name: str = "",
     criteria_desc: dict[str, str] | None = None,
 ) -> LayerEntry:
-    """Propose a role and mineral-system component from GA metadata and layer name."""
+    """Propose a role, family, leakage risk, and component from GA metadata."""
     name_l = layer.name.lower()
     criteria_desc = criteria_desc or {}
+    source_gdb = layer.source_gdb or gdb_name
+    family = infer_family(layer.name)
 
     if layer.status != "ok":
         return LayerEntry(
             role="unusable",
+            source_gdb=source_gdb,
+            family=family,
             confidence="high",
             reason=f"Failed to open layer: {layer.error}",
         )
 
     if "blank" in name_l:
         return LayerEntry(
-            role="unusable",
+            role="grid_template",
+            source_gdb=source_gdb,
+            family="template",
+            leakage_risk="low",
             confidence="high",
-            reason="Empty/blank template raster in IOCG_Input_Data.gdb.",
+            reason="Constant=1 template raster in IOCG_Input_Data.gdb; do not use as feature.",
+            notes=f"Extent={layer.extent}, res={layer.resolution}, crs={layer.crs}",
         )
 
-    # Leakage check: layers derived from known deposits or mineral occurrences
+    if layer.name == "TISA_Investigation_Area":
+        return LayerEntry(
+            role="unusable",
+            source_gdb=source_gdb,
+            family="boundary",
+            leakage_risk="low",
+            confidence="high",
+            reason="Study area focus polygon (Minerals FutureX); reference boundary only.",
+            notes="Read from IOCG_Prospectivity.zip shapefile due to .cdf in GDB.",
+        )
+
     leakage_terms = ("deposit", "occurrence", "minocc", "prospect", "mine", "training")
     if any(t in name_l for t in leakage_terms):
         return LayerEntry(
             role="possible_leakage",
+            source_gdb=source_gdb,
+            family=family,
+            leakage_risk="possible",
             confidence="high",
-            reason="Layer references deposits/occurrences/training; exclude to prevent leakage.",
+            reason="References deposits/occurrences/training; exclude to prevent leakage.",
         )
 
-    # Everything in IOCG_Prospectivity.gdb is GA's own component/final potential map
-    if "prospectivity" in gdb_name.lower() or name_l.startswith("iocg_"):
+    if name_l.startswith("iocg_final"):
         return LayerEntry(
-            role="ga_baseline_output",
+            role="ga_baseline_comprehensive",
+            source_gdb=source_gdb,
+            family="IOCG_Final",
+            leakage_risk="possible",
             confidence="high",
-            reason="GA potential/component map in IOCG_Prospectivity.gdb (baseline only).",
+            reason="GA Comprehensive assessment output (comparison baseline only).",
+            notes="Includes outcrop-reliant geological criteria + subjective GA weights.",
         )
 
-    # Match GA criterion codes (S*=source, D*=energy/driver, P*=pathway, T*=deposition)
+    if name_l.startswith("iocg_c"):
+        return LayerEntry(
+            role="ga_baseline_consistent",
+            source_gdb=source_gdb,
+            family="IOCG_C",
+            leakage_risk="possible",
+            confidence="high",
+            reason="GA Coverage/Consistent assessment output (comparison baseline only).",
+            notes="Uses only consistently-mapped (mostly geophysical) criteria + GA weights.",
+        )
+
     code = name_l.removesuffix("_norm_int")
     desc = criteria_desc.get(code, "")
     desc_suffix = f" ({desc})" if desc else ""
+    leak_risk = "possible" if code in _SUBJECTIVE_TUNED_LAYERS else "low"
+    notes = (
+        "Buffer distance or inversion cutoff subjectively chosen by GA team."
+        if leak_risk == "possible"
+        else "Unbuffered lithological/geophysical layer; no deposit-tuned thresholds."
+    )
 
-    if code.startswith("s"):
+    comp_map = {"s": "source", "d": "energy", "p": "pathway", "t": "deposition"}
+    comp = comp_map.get(code[:1])
+    if comp is not None:
         return LayerEntry(
             role="feature_candidate",
-            component="source",
+            source_gdb=source_gdb,
+            family=family,
+            component=comp,  # type: ignore[arg-type]
+            leakage_risk=leak_risk,  # type: ignore[arg-type]
             confidence="high",
-            reason=f"GA Source criterion{desc_suffix}",
-        )
-    if code.startswith("d"):
-        return LayerEntry(
-            role="feature_candidate",
-            component="energy",
-            confidence="high",
-            reason=f"GA Energy/Driver criterion{desc_suffix}",
-        )
-    if code.startswith("p"):
-        return LayerEntry(
-            role="feature_candidate",
-            component="pathway",
-            confidence="high",
-            reason=f"GA Pathway criterion{desc_suffix}",
-        )
-    if code.startswith("t"):
-        return LayerEntry(
-            role="feature_candidate",
-            component="deposition",
-            confidence="high",
-            reason=f"GA Deposition/Trap criterion{desc_suffix}",
+            reason=f"GA {comp.title()} criterion{desc_suffix}",
+            notes=notes,
         )
 
     return LayerEntry(
         role="feature_candidate",
+        source_gdb=source_gdb,
+        family=family,
         component="deposition",
+        leakage_risk="low",
         confidence="low",
         reason=f"Unclassified spatial layer{desc_suffix}; verify at Gate 1.",
     )
 
 
 def _format_inventory_md(
-    gdb_layers: list[tuple[str, LayerMetadata]],
+    layers: list[LayerMetadata],
+    errors: dict[str, str],
+    missing_criteria: list[dict[str, str]],
     excel_info: dict[str, Any],
     proposed_roles: dict[str, LayerEntry],
 ) -> str:
-    n_gdbs = len({g for g, _ in gdb_layers})
+    rasters = [lyr for lyr in layers if lyr.kind == "raster"]
+    vectors = [lyr for lyr in layers if lyr.kind == "vector"]
     lines = [
         "# GeoMine Data Inventory",
         "",
-        f"Discovered {len(gdb_layers)} layers across {n_gdbs} geodatabases.",
+        f"Discovered **{len(rasters)} rasters** and **{len(vectors)} vector layers**.",
         "",
-        "## 1. Geodatabase Layers",
+        "## 1. Zero-Value vs Nodata Interpretation",
         "",
-        "| GDB | Layer | Kind | CRS | Resolution / Rows | Status | Role | Component | Confidence |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "- In `IOCG_Input_Data.gdb`, all 32 rasters have `nodata=None` (`% nodata = 0.0%`).",
+        "- **`0` means 'no evidence / criterion absent'** (outside a fault buffer or rock unit),",
+        "  NOT missing data. `Blank_raster` is `1` everywhere across the rectangular grid.",
+        "- In `IOCG_Prospectivity.gdb`, `nodata ≈ 3.4e38` (`% nodata = 0.0%` inside extent).",
+        "",
+        "## 2. Vector Layers",
+        "",
+        "| Source | Layer | Geom | CRS | Rows | Fields | Role |",
+        "|---|---|---|---|---|---|---|",
     ]
-    for gdb_name, lyr in gdb_layers:
-        key = lyr.name if lyr.name != "<pyogrio.list_layers>" else f"{gdb_name}::{lyr.name}"
-        role = proposed_roles.get(key)
-        role_str = role.role if role else "-"
-        comp_str = role.component or "-" if role else "-"
-        conf_str = role.confidence if role else "-"
-        res_or_rows = (
-            f"{lyr.resolution[0]:.4g}x{lyr.resolution[1]:.4g} ({lyr.shape[0]}x{lyr.shape[1]})"
-            if lyr.resolution and lyr.shape
-            else (str(lyr.row_count) if lyr.row_count is not None else "-")
-        )
+    for lyr in vectors:
+        role = proposed_roles.get(lyr.name)
+        f_str = ", ".join(f"`{k}`" for k in (lyr.fields or {}))
         lines.append(
-            f"| `{gdb_name}` | `{lyr.name}` | {lyr.kind} | "
-            f"{lyr.crs or '-'} | {res_or_rows} | {lyr.status} | "
-            f"`{role_str}` | {comp_str} | {conf_str} |"
+            f"| `{lyr.source_gdb}` | `{lyr.name}` | {lyr.geometry_type} | "
+            f"{lyr.crs} | {lyr.row_count} | {f_str} | `{role.role if role else '-'}` |"
         )
 
-    lines.extend(["", "## 2. Layer Details (Extent, Nodata, Notes)", ""])
-    for gdb_name, lyr in gdb_layers:
-        key = lyr.name if lyr.name != "<pyogrio.list_layers>" else f"{gdb_name}::{lyr.name}"
-        role = proposed_roles.get(key)
-        lines.append(f"### `{gdb_name}` :: `{lyr.name}` ({lyr.kind})")
-        if lyr.error:
-            lines.append(f"- **Error**: {lyr.error}")
-        if lyr.extent:
-            lines.append(f"- **Extent**: {lyr.extent}")
-        if lyr.nodata is not None:
-            lines.append(f"- **Nodata**: `{lyr.nodata}`")
-        if lyr.fields:
-            field_str = ", ".join(f"`{k}` ({v})" for k, v in lyr.fields.items())
-            lines.append(f"- **Fields**: {field_str}")
-        if role:
-            lines.append(
-                f"- **Proposed**: `{role.role}` ({role.component or 'n/a'}) — {role.reason}"
-            )
-        lines.append("")
+    if errors:
+        lines.extend(["", "### Inventory Errors (recorded, not added to `layers.yaml`)", ""])
+        for k, msg in errors.items():
+            lines.append(f"- **`{k}`**: {msg}")
 
-    lines.extend(["## 3. Excel Deposit Compilation (`149917_01_1.xlsx`)", ""])
+    lines.extend(
+        [
+            "",
+            "## 3. Raster Layers & Statistics",
+            "",
+            "| GDB | Layer | Family | Role | Comp | Leakage | Dtype | Range | %Zero | Uniq |",
+            "|---|---|---|---|---|---|---|---|---|---|",
+        ]
+    )
+    for lyr in rasters:
+        role = proposed_roles.get(lyr.name)
+        rng = f"[{lyr.value_range[0]:.3g}, {lyr.value_range[1]:.3g}]" if lyr.value_range else "-"
+        pct0 = f"{lyr.pct_zero:.1f}%" if lyr.pct_zero is not None else "-"
+        lines.append(
+            f"| `{lyr.source_gdb}` | `{lyr.name}` | `{role.family if role else '-'}` | "
+            f"`{role.role if role else '-'}` | {role.component or '-' if role else '-'} | "
+            f"{role.leakage_risk if role else '-'} | {lyr.dtype or '-'} | "
+            f"{rng} | {pct0} | {lyr.n_unique if lyr.n_unique is not None else '-'} |"
+        )
+
+    lines.extend(["", "## 4. Missing Criteria from `IOCG Assessment Criteria Table.xlsx`", ""])
+    if missing_criteria:
+        for mc in missing_criteria:
+            lines.append(f"- `{mc['raw_code']}`: {mc['mappable']}")
+    else:
+        lines.append("- None missing.")
+
+    lines.extend(["", "## 5. Excel Deposit Compilation (`149917_01_1.xlsx`)", ""])
     for sheet_name, info in excel_info.get("sheets", {}).items():
         lines.append(f"### Sheet: `{sheet_name}` ({info['row_count']} rows)")
         cols_preview = ", ".join(f"`{c}`" for c in info["columns"][:20])
@@ -199,7 +289,7 @@ def _format_inventory_md(
 
 
 def run_inventory(force: bool = False) -> None:
-    """Inspect all GDBs and Excel workbook, write inventory artifacts and `config/layers.yaml`."""
+    """Inspect all GDBs, ZIP shapefiles, and Excel; write inventory & `config/layers.yaml`."""
     cfg = load_config()
     raw_dir = cfg.paths.raw_dir
     gdb_paths = find_all_gdb_paths(raw_dir)
@@ -225,22 +315,30 @@ def run_inventory(force: bool = False) -> None:
         print("[inventory] Cached inventory is up to date.")
         return
 
-    criteria_desc = load_criteria_descriptions(raw_dir)
-    gdb_layers: list[tuple[str, LayerMetadata]] = []
+    criteria_rows = load_criteria_table(raw_dir)
+    criteria_desc = {r["code"]: r["mappable"] for r in criteria_rows}
+
+    all_layers: list[LayerMetadata] = []
+    all_errors: dict[str, str] = {}
     for gdb_path in gdb_paths:
         print(f"[inventory] Inspecting GDB: {gdb_path.name}")
-        for lyr in inspect_all_gdb_layers(gdb_path):
-            gdb_layers.append((gdb_path.name, lyr))
-    print(f"[inventory] Found {len(gdb_layers)} total entries across {len(gdb_paths)} GDBs.")
+        layers, errs = inspect_all_gdb_layers(gdb_path, compute_stats=True)
+        all_layers.extend(layers)
+        all_errors.update(errs)
+
+    zip_vecs = inspect_zip_shapefiles(raw_dir)
+    all_layers.extend(zip_vecs)
+
+    present_codes = {lyr.name.lower().removesuffix("_norm_int") for lyr in all_layers}
+    missing_criteria = [r for r in criteria_rows if r["code"] not in present_codes]
 
     print(f"[inventory] Inspecting Excel: {xlsx_path.name}")
     excel_info = inspect_excel_workbook(xlsx_path)
 
     proposed_roles: dict[str, LayerEntry] = {}
-    for gdb_name, lyr in gdb_layers:
-        key = lyr.name if lyr.name != "<pyogrio.list_layers>" else f"{gdb_name}::{lyr.name}"
-        proposed_roles[key] = propose_layer_role(
-            lyr, gdb_name=gdb_name, criteria_desc=criteria_desc
+    for lyr in all_layers:
+        proposed_roles[lyr.name] = propose_layer_role(
+            lyr, gdb_name=lyr.source_gdb, criteria_desc=criteria_desc
         )
 
     cfg.paths.artifacts_dir.mkdir(parents=True, exist_ok=True)
@@ -248,21 +346,24 @@ def run_inventory(force: bool = False) -> None:
 
     payload = {
         "gdb_paths": [p.name for p in gdb_paths],
-        "layers": [{"gdb": g, **lyr.to_dict()} for g, lyr in gdb_layers],
+        "layers": [lyr.to_dict() for lyr in all_layers],
+        "inventory_errors": all_errors,
+        "missing_criteria": missing_criteria,
         "excel": excel_info,
         "proposed_roles": {k: v.model_dump() for k, v in proposed_roles.items()},
     }
     inv_json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     inv_md.write_text(
-        _format_inventory_md(gdb_layers, excel_info, proposed_roles),
+        _format_inventory_md(all_layers, all_errors, missing_criteria, excel_info, proposed_roles),
         encoding="utf-8",
     )
 
     if force or not cfg.layers.layers:
         yaml_payload = {
+            "inventory_errors": all_errors,
             "layers": {
                 name: entry.model_dump(exclude_none=True) for name, entry in proposed_roles.items()
-            }
+            },
         }
         layers_yaml.write_text(
             "# Proposed layer roles (review and confirm at Gate 1)\n"

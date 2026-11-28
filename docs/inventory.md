@@ -1,287 +1,81 @@
 # GeoMine Data Inventory
 
-Discovered 44 layers across 2 geodatabases.
+Discovered **42 rasters** and **1 vector layers**.
 
-## 1. Geodatabase Layers
+## 1. Zero-Value vs Nodata Interpretation
 
-| GDB | Layer | Kind | CRS | Resolution / Rows | Status | Proposed Role | Component | Confidence |
-|---|---|---|---|---|---|---|---|---|
-| `IOCG_Input_Data.gdb` | `<pyogrio.list_layers>` | unknown | - | - | error | `unusable` | - | high |
-| `IOCG_Input_Data.gdb` | `D3_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | energy | high |
-| `IOCG_Input_Data.gdb` | `P1_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | pathway | high |
-| `IOCG_Input_Data.gdb` | `P2a_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | pathway | high |
-| `IOCG_Input_Data.gdb` | `P2b_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | pathway | high |
-| `IOCG_Input_Data.gdb` | `S1b_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | source | high |
-| `IOCG_Input_Data.gdb` | `S2_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | source | high |
-| `IOCG_Input_Data.gdb` | `S3a_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | source | high |
-| `IOCG_Input_Data.gdb` | `S3b_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | source | high |
-| `IOCG_Input_Data.gdb` | `S4_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | source | high |
-| `IOCG_Input_Data.gdb` | `S5_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | source | high |
-| `IOCG_Input_Data.gdb` | `T1a_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | deposition | high |
-| `IOCG_Input_Data.gdb` | `P3_norm_int` | raster | EPSG:4326 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | pathway | high |
-| `IOCG_Input_Data.gdb` | `T1b1_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | deposition | high |
-| `IOCG_Input_Data.gdb` | `T1b2_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | deposition | high |
-| `IOCG_Input_Data.gdb` | `T1b3_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | deposition | high |
-| `IOCG_Input_Data.gdb` | `T1b4_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | deposition | high |
-| `IOCG_Input_Data.gdb` | `T1c1_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | deposition | high |
-| `IOCG_Input_Data.gdb` | `T1c2_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | deposition | high |
-| `IOCG_Input_Data.gdb` | `T1c3_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | deposition | high |
-| `IOCG_Input_Data.gdb` | `T1c4_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | deposition | high |
-| `IOCG_Input_Data.gdb` | `T3_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | deposition | high |
-| `IOCG_Input_Data.gdb` | `Blank_raster` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `unusable` | - | high |
-| `IOCG_Input_Data.gdb` | `D1a_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | energy | high |
-| `IOCG_Input_Data.gdb` | `T2_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | deposition | high |
-| `IOCG_Input_Data.gdb` | `S6_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | source | high |
-| `IOCG_Input_Data.gdb` | `P4_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | pathway | high |
-| `IOCG_Input_Data.gdb` | `D1b_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | energy | high |
-| `IOCG_Input_Data.gdb` | `D1c_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | energy | high |
-| `IOCG_Input_Data.gdb` | `D2a_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | energy | high |
-| `IOCG_Input_Data.gdb` | `D2b_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | energy | high |
-| `IOCG_Input_Data.gdb` | `D2c_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | energy | high |
-| `IOCG_Input_Data.gdb` | `D2d_norm_int` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `feature_candidate` | energy | high |
-| `IOCG_Prospectivity.gdb` | `<pyogrio.list_layers>` | unknown | - | - | error | `unusable` | - | high |
-| `IOCG_Prospectivity.gdb` | `IOCG_Final` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `ga_baseline_output` | - | high |
-| `IOCG_Prospectivity.gdb` | `IOCG_C_T_norm` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `ga_baseline_output` | - | high |
-| `IOCG_Prospectivity.gdb` | `IOCG_Final_S_norm` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `ga_baseline_output` | - | high |
-| `IOCG_Prospectivity.gdb` | `IOCG_Final_D_norm` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `ga_baseline_output` | - | high |
-| `IOCG_Prospectivity.gdb` | `IOCG_Final_P_norm` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `ga_baseline_output` | - | high |
-| `IOCG_Prospectivity.gdb` | `IOCG_Final_T_norm` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `ga_baseline_output` | - | high |
-| `IOCG_Prospectivity.gdb` | `IOCG_C` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `ga_baseline_output` | - | high |
-| `IOCG_Prospectivity.gdb` | `IOCG_C_S_norm` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `ga_baseline_output` | - | high |
-| `IOCG_Prospectivity.gdb` | `IOCG_C_D_norm` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `ga_baseline_output` | - | high |
-| `IOCG_Prospectivity.gdb` | `IOCG_C_P_norm` | raster | EPSG:4283 | 0.0008333x0.0008333 (9006x10464) | ok | `ga_baseline_output` | - | high |
+- In `IOCG_Input_Data.gdb`, all 32 rasters have `nodata=None` (`% nodata = 0.0%`).
+- **`0` means 'no evidence / criterion absent'** (e.g., outside a fault buffer or rock unit),
+  NOT missing data. `Blank_raster` is `1` everywhere across the rectangular grid.
+- In `IOCG_Prospectivity.gdb`, `nodata ≈ 3.4e38` (`% nodata = 0.0%` inside extent).
 
-## 2. Layer Details (Extent, Nodata, Notes)
+## 2. Vector Layers
 
-### `IOCG_Input_Data.gdb` :: `<pyogrio.list_layers>` (unknown)
-- **Error**: Failed to list vector layers: D:\13.my-startups\GeoMineAI\data\raw\130587_00_1\TISA_IOCG_Prospectivity\IOCG_Input_Data.gdb: Permission denied
-- **Proposed**: `unusable` (n/a) — Failed to open layer: Failed to list vector layers: D:\13.my-startups\GeoMineAI\data\raw\130587_00_1\TISA_IOCG_Prospectivity\IOCG_Input_Data.gdb: Permission denied
+| Source | Layer | Geom | CRS | Rows | Fields | Role |
+|---|---|---|---|---|---|---|
+| `IOCG_Prospectivity.zip` | `TISA_Investigation_Area` | Polygon | EPSG:4283 | 1 | `OBJECTID`, `Descriptio`, `Label`, `SHAPE_Leng`, `SHAPE_Le_1`, `SHAPE_Ar_1`, `Shape_Le_2`, `Shape_Area` | `unusable` |
 
-### `IOCG_Input_Data.gdb` :: `D3_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (energy) — GA Energy/Driver criterion (Mafic intrusive complexes in crust and/or underplates)
+### Inventory Errors (recorded, not added to `layers.yaml`)
 
-### `IOCG_Input_Data.gdb` :: `P1_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (pathway) — GA Pathway criterion (Faults; 2.5 km buffer)
+- **`IOCG_Input_Data.gdb::pyogrio.list_layers`**: OGR vector listing failed (D:\13.my-startups\GeoMineAI\data\raw\130587_00_1\TISA_IOCG_Prospectivity\IOCG_Input_Data.gdb: Permission denied). Note: IOCG_Input_Data.gdb contains only rasters; IOCG_Prospectivity.gdb's TISA_Investigation_Area uses ArcGIS .cdf compression (read via IOCG_Prospectivity.zip).
+- **`IOCG_Prospectivity.gdb::pyogrio.list_layers`**: OGR vector listing failed (D:\13.my-startups\GeoMineAI\data\raw\130587_00_1\TISA_IOCG_Prospectivity\IOCG_Prospectivity.gdb: Permission denied). Note: IOCG_Input_Data.gdb contains only rasters; IOCG_Prospectivity.gdb's TISA_Investigation_Area uses ArcGIS .cdf compression (read via IOCG_Prospectivity.zip).
 
-### `IOCG_Input_Data.gdb` :: `P2a_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (pathway) — GA Pathway criterion (P2a: Crustal domain boundaries; 75 km buffer (hanging wall))
+## 3. Raster Layers & Statistics
 
-### `IOCG_Input_Data.gdb` :: `P2b_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (pathway) — GA Pathway criterion (P2b: Crustal domain boundaries; 10 km buffer (footwall))
+| Source GDB | Layer | Family | Role | Comp | Leakage | Dtype | Range | %Zero | Uniq |
+|---|---|---|---|---|---|---|---|---|---|
+| `IOCG_Input_Data.gdb` | `D3_norm_int` | `D3` | `feature_candidate` | energy | low | int32 | [0, 1e+03] | 0.4% | 226 |
+| `IOCG_Input_Data.gdb` | `P1_norm_int` | `P1` | `feature_candidate` | pathway | possible | int32 | [0, 1e+03] | 79.3% | 2 |
+| `IOCG_Input_Data.gdb` | `P2a_norm_int` | `P2` | `feature_candidate` | pathway | possible | int32 | [0, 1e+03] | 80.8% | 2 |
+| `IOCG_Input_Data.gdb` | `P2b_norm_int` | `P2` | `feature_candidate` | pathway | possible | int32 | [0, 1e+03] | 97.3% | 2 |
+| `IOCG_Input_Data.gdb` | `S1b_norm_int` | `S1` | `feature_candidate` | source | low | int32 | [0, 1e+03] | 99.4% | 2 |
+| `IOCG_Input_Data.gdb` | `S2_norm_int` | `S2` | `feature_candidate` | source | possible | int32 | [0, 1e+03] | 93.2% | 2 |
+| `IOCG_Input_Data.gdb` | `S3a_norm_int` | `S3` | `feature_candidate` | source | possible | int32 | [0, 1e+03] | 92.8% | 2 |
+| `IOCG_Input_Data.gdb` | `S3b_norm_int` | `S3` | `feature_candidate` | source | possible | int32 | [0, 1e+03] | 93.3% | 2 |
+| `IOCG_Input_Data.gdb` | `S4_norm_int` | `S4` | `feature_candidate` | source | low | int32 | [0, 1e+03] | 99.6% | 2 |
+| `IOCG_Input_Data.gdb` | `S5_norm_int` | `S5` | `feature_candidate` | source | possible | int32 | [0, 1e+03] | 98.3% | 2 |
+| `IOCG_Input_Data.gdb` | `T1a_norm_int` | `T1` | `feature_candidate` | deposition | low | int32 | [0, 1e+03] | 99.6% | 2 |
+| `IOCG_Input_Data.gdb` | `P3_norm_int` | `P3` | `feature_candidate` | pathway | low | int32 | [0, 1e+03] | 0.4% | 232 |
+| `IOCG_Input_Data.gdb` | `T1b1_norm_int` | `T1b` | `feature_candidate` | deposition | possible | int32 | [0, 1e+03] | 97.8% | 2 |
+| `IOCG_Input_Data.gdb` | `T1b2_norm_int` | `T1b` | `feature_candidate` | deposition | possible | int32 | [0, 1e+03] | 99.4% | 2 |
+| `IOCG_Input_Data.gdb` | `T1b3_norm_int` | `T1b` | `feature_candidate` | deposition | possible | int32 | [0, 1e+03] | 99.2% | 2 |
+| `IOCG_Input_Data.gdb` | `T1b4_norm_int` | `T1b` | `feature_candidate` | deposition | possible | int32 | [0, 1e+03] | 98.3% | 2 |
+| `IOCG_Input_Data.gdb` | `T1c1_norm_int` | `T1c` | `feature_candidate` | deposition | possible | int32 | [0, 1e+03] | 99.8% | 2 |
+| `IOCG_Input_Data.gdb` | `T1c2_norm_int` | `T1c` | `feature_candidate` | deposition | possible | int32 | [0, 1e+03] | 99.6% | 2 |
+| `IOCG_Input_Data.gdb` | `T1c3_norm_int` | `T1c` | `feature_candidate` | deposition | possible | int32 | [0, 1e+03] | 99.1% | 2 |
+| `IOCG_Input_Data.gdb` | `T1c4_norm_int` | `T1c` | `feature_candidate` | deposition | possible | int32 | [0, 1e+03] | 98.1% | 2 |
+| `IOCG_Input_Data.gdb` | `T3_norm_int` | `T3` | `feature_candidate` | deposition | low | int32 | [0, 1e+03] | 98.6% | 2 |
+| `IOCG_Input_Data.gdb` | `Blank_raster` | `template` | `grid_template` | - | low | int8 | [1, 1] | 0.0% | 1 |
+| `IOCG_Input_Data.gdb` | `D1a_norm_int` | `D1` | `feature_candidate` | energy | possible | int32 | [0, 1e+03] | 96.2% | 2 |
+| `IOCG_Input_Data.gdb` | `T2_norm_int` | `T2` | `feature_candidate` | deposition | possible | int32 | [0, 1e+03] | 98.7% | 2 |
+| `IOCG_Input_Data.gdb` | `S6_norm_int` | `S6` | `feature_candidate` | source | low | int32 | [0, 1e+03] | 31.8% | 4 |
+| `IOCG_Input_Data.gdb` | `P4_norm_int` | `P4` | `feature_candidate` | pathway | low | int32 | [0, 1e+03] | 30.7% | 4 |
+| `IOCG_Input_Data.gdb` | `D1b_norm_int` | `D1` | `feature_candidate` | energy | possible | int32 | [0, 1e+03] | 95.0% | 2 |
+| `IOCG_Input_Data.gdb` | `D1c_norm_int` | `D1` | `feature_candidate` | energy | possible | int32 | [0, 1e+03] | 90.8% | 2 |
+| `IOCG_Input_Data.gdb` | `D2a_norm_int` | `D2` | `feature_candidate` | energy | possible | int32 | [0, 1e+03] | 89.2% | 2 |
+| `IOCG_Input_Data.gdb` | `D2b_norm_int` | `D2` | `feature_candidate` | energy | possible | int32 | [0, 1e+03] | 91.3% | 2 |
+| `IOCG_Input_Data.gdb` | `D2c_norm_int` | `D2` | `feature_candidate` | energy | possible | int32 | [0, 1e+03] | 88.5% | 2 |
+| `IOCG_Input_Data.gdb` | `D2d_norm_int` | `D2` | `feature_candidate` | energy | possible | int32 | [0, 1e+03] | 94.5% | 2 |
+| `IOCG_Prospectivity.gdb` | `IOCG_Final` | `IOCG_Final` | `ga_baseline_comprehensive` | - | possible | float32 | [0.00215, 0.779] | 0.0% | 9445 |
+| `IOCG_Prospectivity.gdb` | `IOCG_C_T_norm` | `IOCG_C` | `ga_baseline_consistent` | - | possible | float32 | [0, 1] | 91.3% | 23 |
+| `IOCG_Prospectivity.gdb` | `IOCG_Final_S_norm` | `IOCG_Final` | `ga_baseline_comprehensive` | - | possible | float32 | [0, 1] | 21.6% | 46 |
+| `IOCG_Prospectivity.gdb` | `IOCG_Final_D_norm` | `IOCG_Final` | `ga_baseline_comprehensive` | - | possible | float32 | [0, 1] | 0.1% | 650 |
+| `IOCG_Prospectivity.gdb` | `IOCG_Final_P_norm` | `IOCG_Final` | `ga_baseline_comprehensive` | - | possible | float32 | [0, 1] | 0.0% | 1199 |
+| `IOCG_Prospectivity.gdb` | `IOCG_Final_T_norm` | `IOCG_Final` | `ga_baseline_comprehensive` | - | possible | float32 | [0, 1] | 91.0% | 41 |
+| `IOCG_Prospectivity.gdb` | `IOCG_C` | `IOCG_C` | `ga_baseline_consistent` | - | possible | float32 | [0.0208, 0.774] | 0.0% | 3083 |
+| `IOCG_Prospectivity.gdb` | `IOCG_C_S_norm` | `IOCG_C` | `ga_baseline_consistent` | - | possible | float32 | [0, 1] | 31.8% | 4 |
+| `IOCG_Prospectivity.gdb` | `IOCG_C_D_norm` | `IOCG_C` | `ga_baseline_consistent` | - | possible | float32 | [0, 1] | 0.4% | 226 |
+| `IOCG_Prospectivity.gdb` | `IOCG_C_P_norm` | `IOCG_C` | `ga_baseline_consistent` | - | possible | float32 | [0, 1] | 0.0% | 750 |
 
-### `IOCG_Input_Data.gdb` :: `S1b_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (source) — GA Source criterion (S1b: Evaporite-bearing rocks; no buffer)
+## 4. Missing Criteria from `IOCG Assessment Criteria Table.xlsx`
 
-### `IOCG_Input_Data.gdb` :: `S2_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (source) — GA Source criterion (I- and A-type felsic igneous rocks; 5 km buffer)
+- `^S1a`: ^ S1a: Calc-silicate rocks  (No units in Study region)
+- `^T4`: Chlorite-sericite-carbonate alteration
+- `^T5`: Carbonaceous rocks
+- `^T6`: Sulfidic rocks
+- `*T7`: Epithermal style silica-rich alteration; clay-rich alteration; U-bearing zones
 
-### `IOCG_Input_Data.gdb` :: `S3a_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (source) — GA Source criterion (S3a: Mafic-ultramafic igneous rocks (abundant); 5 km buffer)
-
-### `IOCG_Input_Data.gdb` :: `S3b_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (source) — GA Source criterion (S3b: Mafic-ultramafic igneous rocks (minor); 5 km buffer)
-
-### `IOCG_Input_Data.gdb` :: `S4_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (source) — GA Source criterion (Fe-oxide-rich (meta)sedimentary rocks incl. BIF, epigenetic ironstones, magnetic rocks, hematitic rocks)
-
-### `IOCG_Input_Data.gdb` :: `S5_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (source) — GA Source criterion (Na- and Na-Ca regional alteration zones, affecting any host rock type including mafic igneous; (20km buffer))
-
-### `IOCG_Input_Data.gdb` :: `T1a_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (deposition) — GA Deposition/Trap criterion (T1a: Pre- or syn-IOCG iron oxide-rich rocks)
-
-### `IOCG_Input_Data.gdb` :: `P3_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (pathway) — GA Pathway criterion (Lithospheric block boundary zones)
-
-### `IOCG_Input_Data.gdb` :: `T1b1_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (deposition) — GA Deposition/Trap criterion (T1b1: Magnetite-rich rocks - magnetic (>0.030 SI) and dense (>2.80 g/cm))
-
-### `IOCG_Input_Data.gdb` :: `T1b2_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (deposition) — GA Deposition/Trap criterion (T1b2: Magnetite-rich rocks - magnetic (0.026-0.030 SI) and dense (>2.80 g/cm))
-
-### `IOCG_Input_Data.gdb` :: `T1b3_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (deposition) — GA Deposition/Trap criterion (T1b3: Magnetite-rich rocks - magnetic (0.022-0.026 SI) and dense (>2.80 g/cm))
-
-### `IOCG_Input_Data.gdb` :: `T1b4_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (deposition) — GA Deposition/Trap criterion (T1b4: Magnetite-rich rocks - magnetic (0.018-0.022SI) and dense (>2.80 g/cm))
-
-### `IOCG_Input_Data.gdb` :: `T1c1_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (deposition) — GA Deposition/Trap criterion (T1c1: Hematite-rich rocks - low magnetic sus. (<0.01 SI) and dense (>2.85 g/cm))
-
-### `IOCG_Input_Data.gdb` :: `T1c2_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (deposition) — GA Deposition/Trap criterion (T1c2: Hematite-rich rocks - low magnetic sus. (<0.01 SI) and dense (2.84-2.85g/cm))
-
-### `IOCG_Input_Data.gdb` :: `T1c3_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (deposition) — GA Deposition/Trap criterion (T1c3: Hematite-rich rocks - low magnetic sus. (<0.01 SI) and dense (2.83-2.84 g/cm))
-
-### `IOCG_Input_Data.gdb` :: `T1c4_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (deposition) — GA Deposition/Trap criterion (T1c4 Hematite-rich rocks - low magnetic sus. (<0.01 SI) and dense (2.82-2.83 g/cm))
-
-### `IOCG_Input_Data.gdb` :: `T3_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (deposition) — GA Deposition/Trap criterion (Potassic alteration (K-feldspar, biotite, sericite))
-
-### `IOCG_Input_Data.gdb` :: `Blank_raster` (raster)
-- **Extent**: [132.795, -21.69048584, 141.5150000001405, -14.185485839879064]
-- **Fields**: `band_1` (int8)
-- **Proposed**: `unusable` (n/a) — Empty/blank template raster in IOCG_Input_Data.gdb.
-
-### `IOCG_Input_Data.gdb` :: `D1a_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (energy) — GA Energy/Driver criterion (D1a: A- and high-temperature I-type felsic intrusive and volcanic rocks; 10 km buffer)
-
-### `IOCG_Input_Data.gdb` :: `T2_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879064]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (deposition) — GA Deposition/Trap criterion (Spatial intersection between T1c hematite and T1b magnetite projected areas, each buffered 500 m)
-
-### `IOCG_Input_Data.gdb` :: `S6_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (source) — GA Source criterion (Metasomatised lithospheric mantle)
-
-### `IOCG_Input_Data.gdb` :: `P4_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (pathway) — GA Pathway criterion (Fluid and/or melt pathways mapped by high-conductivity zones in crust)
-
-### `IOCG_Input_Data.gdb` :: `D1b_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (energy) — GA Energy/Driver criterion (D1b: A- and high-temp I-type felsic intrusive and volcanic rocks; 30 km buffer)
-
-### `IOCG_Input_Data.gdb` :: `D1c_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (energy) — GA Energy/Driver criterion (D1c Other I-type intrusive (10 km Buffer))
-
-### `IOCG_Input_Data.gdb` :: `D2a_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (energy) — GA Energy/Driver criterion (D2a: Mafic-ultramafic intrusive and extrusive igneous rocks (abundant); 10 km buffer)
-
-### `IOCG_Input_Data.gdb` :: `D2b_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (energy) — GA Energy/Driver criterion (D2b: Mafic-ultramafic intrusive and extrusive igneous rocks (minor); 10 km buffer)
-
-### `IOCG_Input_Data.gdb` :: `D2c_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (energy) — GA Energy/Driver criterion (D2c: Mafic-ultramafic intrusive and extrusive igneous rocks (abundant); 30 km buffer)
-
-### `IOCG_Input_Data.gdb` :: `D2d_norm_int` (raster)
-- **Extent**: [132.794677734, -21.69048584, 141.51467773414055, -14.185485839879062]
-- **Fields**: `band_1` (int32)
-- **Proposed**: `feature_candidate` (energy) — GA Energy/Driver criterion (D2d: Mafic-ultramafic intrusive and extrusive igneous rocks (minor); 30 km buffer)
-
-### `IOCG_Prospectivity.gdb` :: `<pyogrio.list_layers>` (unknown)
-- **Error**: Failed to list vector layers: D:\13.my-startups\GeoMineAI\data\raw\130587_00_1\TISA_IOCG_Prospectivity\IOCG_Prospectivity.gdb: Permission denied
-- **Proposed**: `unusable` (n/a) — Failed to open layer: Failed to list vector layers: D:\13.my-startups\GeoMineAI\data\raw\130587_00_1\TISA_IOCG_Prospectivity\IOCG_Prospectivity.gdb: Permission denied
-
-### `IOCG_Prospectivity.gdb` :: `IOCG_Final` (raster)
-- **Extent**: [132.795, -21.69048584, 141.5150000001405, -14.185485839879064]
-- **Nodata**: `3.3999999521443642e+38`
-- **Fields**: `band_1` (float32)
-- **Proposed**: `ga_baseline_output` (n/a) — GA mineral potential / component output map in IOCG_Prospectivity.gdb (comparison baseline only).
-
-### `IOCG_Prospectivity.gdb` :: `IOCG_C_T_norm` (raster)
-- **Extent**: [132.795, -21.69048584, 141.5150000001405, -14.185485839879062]
-- **Nodata**: `3.3999999521443642e+38`
-- **Fields**: `band_1` (float32)
-- **Proposed**: `ga_baseline_output` (n/a) — GA mineral potential / component output map in IOCG_Prospectivity.gdb (comparison baseline only).
-
-### `IOCG_Prospectivity.gdb` :: `IOCG_Final_S_norm` (raster)
-- **Extent**: [132.795, -21.69048584, 141.5150000001405, -14.185485839879062]
-- **Nodata**: `3.3999999521443642e+38`
-- **Fields**: `band_1` (float32)
-- **Proposed**: `ga_baseline_output` (n/a) — GA mineral potential / component output map in IOCG_Prospectivity.gdb (comparison baseline only).
-
-### `IOCG_Prospectivity.gdb` :: `IOCG_Final_D_norm` (raster)
-- **Extent**: [132.795, -21.69048584, 141.5150000001405, -14.185485839879062]
-- **Nodata**: `3.3999999521443642e+38`
-- **Fields**: `band_1` (float32)
-- **Proposed**: `ga_baseline_output` (n/a) — GA mineral potential / component output map in IOCG_Prospectivity.gdb (comparison baseline only).
-
-### `IOCG_Prospectivity.gdb` :: `IOCG_Final_P_norm` (raster)
-- **Extent**: [132.795, -21.69048584, 141.5150000001405, -14.185485839879062]
-- **Nodata**: `3.3999999521443642e+38`
-- **Fields**: `band_1` (float32)
-- **Proposed**: `ga_baseline_output` (n/a) — GA mineral potential / component output map in IOCG_Prospectivity.gdb (comparison baseline only).
-
-### `IOCG_Prospectivity.gdb` :: `IOCG_Final_T_norm` (raster)
-- **Extent**: [132.795, -21.69048584, 141.5150000001405, -14.185485839879062]
-- **Nodata**: `3.3999999521443642e+38`
-- **Fields**: `band_1` (float32)
-- **Proposed**: `ga_baseline_output` (n/a) — GA mineral potential / component output map in IOCG_Prospectivity.gdb (comparison baseline only).
-
-### `IOCG_Prospectivity.gdb` :: `IOCG_C` (raster)
-- **Extent**: [132.795, -21.69048584, 141.5150000001405, -14.185485839879064]
-- **Nodata**: `3.3999999521443642e+38`
-- **Fields**: `band_1` (float32)
-- **Proposed**: `ga_baseline_output` (n/a) — GA mineral potential / component output map in IOCG_Prospectivity.gdb (comparison baseline only).
-
-### `IOCG_Prospectivity.gdb` :: `IOCG_C_S_norm` (raster)
-- **Extent**: [132.795, -21.69048584, 141.5150000001405, -14.185485839879062]
-- **Nodata**: `3.3999999521443642e+38`
-- **Fields**: `band_1` (float32)
-- **Proposed**: `ga_baseline_output` (n/a) — GA mineral potential / component output map in IOCG_Prospectivity.gdb (comparison baseline only).
-
-### `IOCG_Prospectivity.gdb` :: `IOCG_C_D_norm` (raster)
-- **Extent**: [132.795, -21.69048584, 141.5150000001405, -14.185485839879062]
-- **Nodata**: `3.3999999521443642e+38`
-- **Fields**: `band_1` (float32)
-- **Proposed**: `ga_baseline_output` (n/a) — GA mineral potential / component output map in IOCG_Prospectivity.gdb (comparison baseline only).
-
-### `IOCG_Prospectivity.gdb` :: `IOCG_C_P_norm` (raster)
-- **Extent**: [132.795, -21.69048584, 141.5150000001405, -14.185485839879062]
-- **Nodata**: `3.3999999521443642e+38`
-- **Fields**: `band_1` (float32)
-- **Proposed**: `ga_baseline_output` (n/a) — GA mineral potential / component output map in IOCG_Prospectivity.gdb (comparison baseline only).
-
-## 3. Excel Deposit Compilation (`149917_01_1.xlsx`)
+## 5. Excel Deposit Compilation (`149917_01_1.xlsx`)
 
 ### Sheet: `Australia` (1094 rows)
 - **Columns (306)**: `Deposit`, `Principal deposit environment`, `Principal deposit group`, `Principal deposit type`, `ENO`, `MINLOCNO`, `State`, `Longitude`, `Latitude`, `District`, `Element`, `Province`, `Subprovince`, `Zone`, `Precursor`, `Precursor contribution`, `Precursor age (Ma)`, `Precursorerror (Ma)`, `Precursor age type`, `Precursor age basis` ...
