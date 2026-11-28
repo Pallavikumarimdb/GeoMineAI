@@ -1,3 +1,244 @@
-# Layer inventory roles (populated in Phase 1 and approved at Gate 1)
-# Valid roles: feature_candidate, ga_baseline_output, possible_leakage, label_source, unusable
-layers: {}
+# Proposed layer roles (review and confirm at Gate 1)
+layers:
+  IOCG_Input_Data.gdb::<pyogrio.list_layers>:
+    role: unusable
+    confidence: high
+    reason: 'Failed to open layer: Failed to list vector layers: D:\13.my-startups\GeoMineAI\data\raw\130587_00_1\TISA_IOCG_Prospectivity\IOCG_Input_Data.gdb:
+      Permission denied'
+  D3_norm_int:
+    role: feature_candidate
+    component: energy
+    confidence: high
+    reason: GA Energy/Driver criterion (Mafic intrusive complexes in crust and/or
+      underplates)
+  P1_norm_int:
+    role: feature_candidate
+    component: pathway
+    confidence: high
+    reason: GA Pathway criterion (Faults; 2.5 km buffer)
+  P2a_norm_int:
+    role: feature_candidate
+    component: pathway
+    confidence: high
+    reason: 'GA Pathway criterion (P2a: Crustal domain boundaries; 75 km buffer (hanging
+      wall))'
+  P2b_norm_int:
+    role: feature_candidate
+    component: pathway
+    confidence: high
+    reason: 'GA Pathway criterion (P2b: Crustal domain boundaries; 10 km buffer (footwall))'
+  S1b_norm_int:
+    role: feature_candidate
+    component: source
+    confidence: high
+    reason: 'GA Source criterion (S1b: Evaporite-bearing rocks; no buffer)'
+  S2_norm_int:
+    role: feature_candidate
+    component: source
+    confidence: high
+    reason: GA Source criterion (I- and A-type felsic igneous rocks; 5 km buffer)
+  S3a_norm_int:
+    role: feature_candidate
+    component: source
+    confidence: high
+    reason: 'GA Source criterion (S3a: Mafic-ultramafic igneous rocks (abundant);
+      5 km buffer)'
+  S3b_norm_int:
+    role: feature_candidate
+    component: source
+    confidence: high
+    reason: 'GA Source criterion (S3b: Mafic-ultramafic igneous rocks (minor); 5 km
+      buffer)'
+  S4_norm_int:
+    role: feature_candidate
+    component: source
+    confidence: high
+    reason: GA Source criterion (Fe-oxide-rich (meta)sedimentary rocks incl. BIF,
+      epigenetic ironstones, magnetic rocks, hematitic rocks)
+  S5_norm_int:
+    role: feature_candidate
+    component: source
+    confidence: high
+    reason: GA Source criterion (Na- and Na-Ca regional alteration zones, affecting
+      any host rock type including mafic igneous; (20km buffer))
+  T1a_norm_int:
+    role: feature_candidate
+    component: deposition
+    confidence: high
+    reason: 'GA Deposition/Trap criterion (T1a: Pre- or syn-IOCG iron oxide-rich rocks)'
+  P3_norm_int:
+    role: feature_candidate
+    component: pathway
+    confidence: high
+    reason: GA Pathway criterion (Lithospheric block boundary zones)
+  T1b1_norm_int:
+    role: feature_candidate
+    component: deposition
+    confidence: high
+    reason: 'GA Deposition/Trap criterion (T1b1: Magnetite-rich rocks - magnetic (>0.030
+      SI) and dense (>2.80 g/cm))'
+  T1b2_norm_int:
+    role: feature_candidate
+    component: deposition
+    confidence: high
+    reason: 'GA Deposition/Trap criterion (T1b2: Magnetite-rich rocks - magnetic (0.026-0.030
+      SI) and dense (>2.80 g/cm))'
+  T1b3_norm_int:
+    role: feature_candidate
+    component: deposition
+    confidence: high
+    reason: 'GA Deposition/Trap criterion (T1b3: Magnetite-rich rocks - magnetic (0.022-0.026
+      SI) and dense (>2.80 g/cm))'
+  T1b4_norm_int:
+    role: feature_candidate
+    component: deposition
+    confidence: high
+    reason: 'GA Deposition/Trap criterion (T1b4: Magnetite-rich rocks - magnetic (0.018-0.022SI)
+      and dense (>2.80 g/cm))'
+  T1c1_norm_int:
+    role: feature_candidate
+    component: deposition
+    confidence: high
+    reason: 'GA Deposition/Trap criterion (T1c1: Hematite-rich rocks - low magnetic
+      sus. (<0.01 SI) and dense (>2.85 g/cm))'
+  T1c2_norm_int:
+    role: feature_candidate
+    component: deposition
+    confidence: high
+    reason: 'GA Deposition/Trap criterion (T1c2: Hematite-rich rocks - low magnetic
+      sus. (<0.01 SI) and dense (2.84-2.85g/cm))'
+  T1c3_norm_int:
+    role: feature_candidate
+    component: deposition
+    confidence: high
+    reason: 'GA Deposition/Trap criterion (T1c3: Hematite-rich rocks - low magnetic
+      sus. (<0.01 SI) and dense (2.83-2.84 g/cm))'
+  T1c4_norm_int:
+    role: feature_candidate
+    component: deposition
+    confidence: high
+    reason: GA Deposition/Trap criterion (T1c4 Hematite-rich rocks - low magnetic
+      sus. (<0.01 SI) and dense (2.82-2.83 g/cm))
+  T3_norm_int:
+    role: feature_candidate
+    component: deposition
+    confidence: high
+    reason: GA Deposition/Trap criterion (Potassic alteration (K-feldspar, biotite,
+      sericite))
+  Blank_raster:
+    role: unusable
+    confidence: high
+    reason: Empty/blank template raster in IOCG_Input_Data.gdb.
+  D1a_norm_int:
+    role: feature_candidate
+    component: energy
+    confidence: high
+    reason: 'GA Energy/Driver criterion (D1a: A- and high-temperature I-type felsic
+      intrusive and volcanic rocks; 10 km buffer)'
+  T2_norm_int:
+    role: feature_candidate
+    component: deposition
+    confidence: high
+    reason: GA Deposition/Trap criterion (Spatial intersection between T1c hematite
+      and T1b magnetite projected areas, each buffered 500 m)
+  S6_norm_int:
+    role: feature_candidate
+    component: source
+    confidence: high
+    reason: GA Source criterion (Metasomatised lithospheric mantle)
+  P4_norm_int:
+    role: feature_candidate
+    component: pathway
+    confidence: high
+    reason: GA Pathway criterion (Fluid and/or melt pathways mapped by high-conductivity
+      zones in crust)
+  D1b_norm_int:
+    role: feature_candidate
+    component: energy
+    confidence: high
+    reason: 'GA Energy/Driver criterion (D1b: A- and high-temp I-type felsic intrusive
+      and volcanic rocks; 30 km buffer)'
+  D1c_norm_int:
+    role: feature_candidate
+    component: energy
+    confidence: high
+    reason: GA Energy/Driver criterion (D1c Other I-type intrusive (10 km Buffer))
+  D2a_norm_int:
+    role: feature_candidate
+    component: energy
+    confidence: high
+    reason: 'GA Energy/Driver criterion (D2a: Mafic-ultramafic intrusive and extrusive
+      igneous rocks (abundant); 10 km buffer)'
+  D2b_norm_int:
+    role: feature_candidate
+    component: energy
+    confidence: high
+    reason: 'GA Energy/Driver criterion (D2b: Mafic-ultramafic intrusive and extrusive
+      igneous rocks (minor); 10 km buffer)'
+  D2c_norm_int:
+    role: feature_candidate
+    component: energy
+    confidence: high
+    reason: 'GA Energy/Driver criterion (D2c: Mafic-ultramafic intrusive and extrusive
+      igneous rocks (abundant); 30 km buffer)'
+  D2d_norm_int:
+    role: feature_candidate
+    component: energy
+    confidence: high
+    reason: 'GA Energy/Driver criterion (D2d: Mafic-ultramafic intrusive and extrusive
+      igneous rocks (minor); 30 km buffer)'
+  IOCG_Prospectivity.gdb::<pyogrio.list_layers>:
+    role: unusable
+    confidence: high
+    reason: 'Failed to open layer: Failed to list vector layers: D:\13.my-startups\GeoMineAI\data\raw\130587_00_1\TISA_IOCG_Prospectivity\IOCG_Prospectivity.gdb:
+      Permission denied'
+  IOCG_Final:
+    role: ga_baseline_output
+    confidence: high
+    reason: GA mineral potential / component output map in IOCG_Prospectivity.gdb
+      (comparison baseline only).
+  IOCG_C_T_norm:
+    role: ga_baseline_output
+    confidence: high
+    reason: GA mineral potential / component output map in IOCG_Prospectivity.gdb
+      (comparison baseline only).
+  IOCG_Final_S_norm:
+    role: ga_baseline_output
+    confidence: high
+    reason: GA mineral potential / component output map in IOCG_Prospectivity.gdb
+      (comparison baseline only).
+  IOCG_Final_D_norm:
+    role: ga_baseline_output
+    confidence: high
+    reason: GA mineral potential / component output map in IOCG_Prospectivity.gdb
+      (comparison baseline only).
+  IOCG_Final_P_norm:
+    role: ga_baseline_output
+    confidence: high
+    reason: GA mineral potential / component output map in IOCG_Prospectivity.gdb
+      (comparison baseline only).
+  IOCG_Final_T_norm:
+    role: ga_baseline_output
+    confidence: high
+    reason: GA mineral potential / component output map in IOCG_Prospectivity.gdb
+      (comparison baseline only).
+  IOCG_C:
+    role: ga_baseline_output
+    confidence: high
+    reason: GA mineral potential / component output map in IOCG_Prospectivity.gdb
+      (comparison baseline only).
+  IOCG_C_S_norm:
+    role: ga_baseline_output
+    confidence: high
+    reason: GA mineral potential / component output map in IOCG_Prospectivity.gdb
+      (comparison baseline only).
+  IOCG_C_D_norm:
+    role: ga_baseline_output
+    confidence: high
+    reason: GA mineral potential / component output map in IOCG_Prospectivity.gdb
+      (comparison baseline only).
+  IOCG_C_P_norm:
+    role: ga_baseline_output
+    confidence: high
+    reason: GA mineral potential / component output map in IOCG_Prospectivity.gdb
+      (comparison baseline only).
