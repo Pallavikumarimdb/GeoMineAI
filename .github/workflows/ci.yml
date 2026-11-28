@@ -38,3 +38,32 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  web-e2e:
+    runs-on: ubuntu-latest
+    needs: [lint-and-test, web-lint-test-build]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install web dependencies & Playwright Chromium
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Start GeoMine container
+        run: docker compose up -d --build
+      - name: Wait for API health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Run Playwright E2E tests
+        working-directory: apps/web
+        run: npm run test:e2e
+      - name: Stop GeoMine container
+        if: always()
+        run: docker compose down

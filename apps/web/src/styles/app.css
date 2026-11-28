@@ -2,6 +2,11 @@
   box-sizing: border-box;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
 html,
 body,
 #root {
@@ -815,8 +820,9 @@ input[type="range"] {
   flex-shrink: 0;
 }
 
-/* ── Modal ── */
-.modal-backdrop {
+/* ── Modal / Drawer ── */
+.modal-backdrop,
+.drawer-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(4, 6, 10, 0.78);
@@ -828,7 +834,8 @@ input[type="range"] {
   padding: 1rem;
 }
 
-.modal-panel {
+.modal-panel,
+.drawer-panel {
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -840,7 +847,8 @@ input[type="range"] {
   box-shadow: var(--shadow-md);
 }
 
-.validation-table {
+.validation-table,
+.data-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.78rem;
@@ -848,13 +856,16 @@ input[type="range"] {
 }
 
 .validation-table th,
-.validation-table td {
+.validation-table td,
+.data-table th,
+.data-table td {
   border: 1px solid var(--border);
   padding: 0.38rem 0.52rem;
   text-align: left;
 }
 
-.validation-table th {
+.validation-table th,
+.data-table th {
   background: var(--surface-elevated);
   font-weight: 700;
 }

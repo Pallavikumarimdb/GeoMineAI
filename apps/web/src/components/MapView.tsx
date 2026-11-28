@@ -157,7 +157,16 @@ export const MapView: React.FC<MapViewProps> = ({
                 key={`${String(props.name ?? i)}-${i}`}
                 center={[lat, lon]}
                 radius={5}
-                pathOptions={{ color: "#080a0f", weight: 1.5, fillColor: color, fillOpacity: 0.95 }}
+                pathOptions={{
+                  className: "deposit-marker",
+                  color: "#080a0f",
+                  weight: 1.5,
+                  fillColor: color,
+                  fillOpacity: 0.95,
+                }}
+                eventHandlers={{
+                  click: () => onMapClick(lat, lon),
+                }}
               >
                 <Popup>
                   <strong>{String(props.name)}</strong>

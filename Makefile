@@ -1,4 +1,4 @@
-.PHONY: setup download inventory grid labels features baseline train evaluate explain layers pipeline test lint all all-dev api api-test openapi bench web-dev web-build web-test web-lint
+.PHONY: setup download inventory grid labels features baseline train evaluate explain layers pipeline test lint all all-dev api api-test openapi bench web-dev web-build web-test web-lint e2e
 
 setup:
 	uv sync --all-packages --all-extras
@@ -71,3 +71,7 @@ web-test:
 
 web-lint:
 	cd apps/web && npm run lint && npm run typecheck
+
+e2e:
+	@docker compose ps --status running -q app | grep -q . || docker compose up -d --build
+	cd apps/web && npm run test:e2e
