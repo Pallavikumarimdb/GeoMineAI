@@ -43,7 +43,7 @@ const PanController: React.FC<{
 
   useEffect(() => {
     if (bounds) {
-      map.fitBounds(bounds, { padding: [16, 16] });
+      map.fitBounds(bounds, { padding: [8, 8] });
     }
   }, [map, bounds]);
 
@@ -78,14 +78,15 @@ export const MapView: React.FC<MapViewProps> = ({
 
   return (
     <MapContainer
-      center={[-18.5, 137.0]}
+      center={[-18.0, 137.15]}
       zoom={6}
+      zoomSnap={0.25}
       className="map-container"
       aria-label="IOCG Prospectivity Map"
     >
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'
+        url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
       />
 
       {activeLayer && (

@@ -117,23 +117,27 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
           })}
 
           <h3>Top Contributor & Drivers</h3>
-          <div style={{ fontSize: "0.82rem", marginBottom: "0.35rem" }}>
+          <div style={{ fontSize: "0.81rem", marginBottom: "0.4rem" }}>
             <strong>Primary driver:</strong> {data.top_contributor.text}
           </div>
-          <ul style={{ margin: "0.2rem 0 0.5rem 1.1rem", padding: 0, fontSize: "0.8rem" }}>
+          <div>
             {data.top_drivers.map((d) => (
-              <li key={d.family}>{d.text}</li>
+              <div key={d.family} className="driver-pill">
+                {d.text}
+              </div>
             ))}
-          </ul>
+          </div>
 
           {data.limiting_factors.length > 0 && (
             <>
               <h3>Limiting Factors</h3>
-              <ul style={{ margin: "0.2rem 0 0.5rem 1.1rem", padding: 0, fontSize: "0.8rem" }}>
+              <div>
                 {data.limiting_factors.map((d) => (
-                  <li key={d.family}>{d.text}</li>
+                  <div key={d.family} className="limit-pill">
+                    {d.text}
+                  </div>
                 ))}
-              </ul>
+              </div>
             </>
           )}
 

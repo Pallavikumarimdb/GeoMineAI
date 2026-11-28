@@ -171,10 +171,18 @@ export const App: React.FC = () => {
 
       <header className="app-header">
         <div className="app-brand">
-          <h1>GeoMine</h1>
-          <span className="app-subtitle">Tennant Creek – Mount Isa IOCG Prospectivity</span>
+          <div className="brand-mark" aria-hidden="true">
+            GM
+          </div>
+          <div>
+            <h1>GeoMine</h1>
+            <span className="app-subtitle">Tennant Creek – Mount Isa IOCG Prospectivity</span>
+          </div>
         </div>
         <div className="header-actions">
+          <div className="permanent-banner" role="note">
+            Scores are a relative ranking, not a probability of finding a deposit.
+          </div>
           <button
             type="button"
             className="btn"
@@ -187,10 +195,6 @@ export const App: React.FC = () => {
           </button>
         </div>
       </header>
-
-      <div className="permanent-banner" role="note">
-        Scores are a relative ranking, not a probability of finding a deposit.
-      </div>
 
       {apiDown && (
         <div className="api-down-banner" role="alert">

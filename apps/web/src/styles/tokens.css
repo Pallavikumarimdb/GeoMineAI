@@ -1,39 +1,60 @@
 :root {
-  --bg: #f8fafc;
+  --bg: #f1f5f9;
   --surface: #ffffff;
-  --surface-muted: #f1f5f9;
-  --border: #cbd5e1;
+  --surface-elevated: #f8fafc;
+  --surface-muted: #e2e8f0;
+  --border: rgba(15, 23, 42, 0.12);
+  --border-strong: rgba(15, 23, 42, 0.22);
   --text: #0f172a;
   --text-muted: #475569;
-  --accent: #0f766e;
+  --accent: #0d9488;
+  --accent-soft: rgba(13, 148, 136, 0.12);
   --accent-contrast: #ffffff;
-  --warn-bg: #fef3c7;
-  --warn-border: #d97706;
-  --warn-text: #78350f;
-  --error-bg: #fee2e2;
-  --error-border: #dc2626;
-  --error-text: #7f1d1d;
-  --focus-ring: #2563eb;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --pos: #059669;
+  --pos-soft: rgba(5, 150, 105, 0.12);
+  --neg: #d97706;
+  --neg-soft: rgba(217, 119, 6, 0.12);
+  --warn-bg: rgba(245, 158, 11, 0.12);
+  --warn-border: rgba(217, 119, 6, 0.45);
+  --warn-text: #92400e;
+  --error-bg: rgba(220, 38, 38, 0.1);
+  --error-border: rgba(220, 38, 38, 0.45);
+  --error-text: #991b1b;
+  --focus-ring: #3b82f6;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b1120;
+    --bg: #090d16;
     --surface: #111827;
+    --surface-elevated: #172033;
     --surface-muted: #1e293b;
-    --border: #334155;
-    --text: #f1f5f9;
+    --border: rgba(148, 163, 184, 0.16);
+    --border-strong: rgba(148, 163, 184, 0.3);
+    --text: #f8fafc;
     --text-muted: #94a3b8;
-    --accent: #14b8a6;
+    --accent: #2dd4bf;
+    --accent-soft: rgba(45, 212, 191, 0.14);
     --accent-contrast: #042f2e;
-    --warn-bg: #451a03;
-    --warn-border: #f59e0b;
+    --pos: #34d399;
+    --pos-soft: rgba(52, 211, 153, 0.14);
+    --neg: #fbbf24;
+    --neg-soft: rgba(251, 191, 36, 0.14);
+    --warn-bg: rgba(245, 158, 11, 0.14);
+    --warn-border: rgba(245, 158, 11, 0.4);
     --warn-text: #fde68a;
-    --error-bg: #450a0a;
-    --error-border: #f87171;
+    --error-bg: rgba(248, 113, 113, 0.14);
+    --error-border: rgba(248, 113, 113, 0.45);
     --error-text: #fecaca;
     --focus-ring: #60a5fa;
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
   }
 }
