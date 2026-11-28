@@ -96,6 +96,16 @@ def evaluate(
     run_ga_compare(profile=profile)
 
 
+@app.command()
+def explain(
+    profile: str | None = typer.Option(None, "--profile", help="Grid profile: dev or final."),
+) -> None:
+    """Write LR coefficients and meta.json into artifacts_dir."""
+    from geomine.models.explain import run_explain
+
+    run_explain(profile=profile)
+
+
 @app.command("all")
 def run_all(
     force: bool = typer.Option(False, "--force", help="Force recompute all steps."),
@@ -110,6 +120,7 @@ def run_all(
     baseline(force=force, profile=profile)
     train(force=force, profile=profile)
     evaluate(profile=profile)
+    explain(profile=profile)
 
 
 if __name__ == "__main__":

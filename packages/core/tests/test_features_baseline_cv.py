@@ -14,6 +14,7 @@ from geomine.features.registry import (
     LOW_RISK_FAMILIES,
 )
 from geomine.models.baseline import compute_baseline_scores, decompose_contributions
+from geomine.models.explain import compute_lr_coefficients
 from geomine.models.logreg import _ablation_columns
 from geomine.validation.metrics import capture_at_k, evaluate_fold
 from geomine.validation.spatial_cv import get_fold_assignments, spatial_block_cv_splits
@@ -108,3 +109,29 @@ def test_ablation_columns_and_capture_at_k() -> None:
     assert capture_at_k(y, scores, 20.0) == pytest.approx(1.0)
     fold_res = evaluate_fold(y, scores, fold=0, model_name="test")
     assert fold_res["auc"] == pytest.approx(1.0)
+
+
+def test_compute_lr_coefficients_returns_all_ablations() -> None:
+    rng = np.random.default_rng(0)
+    fams = [s.family for s in FAMILY_REGISTRY]
+    n = 40
+    data = {f: rng.uniform(0, 1, size=n) for f in fams}
+    data["cell_id"] = [f"c_0_{i}" for i in range(n)]
+    features_df = pd.DataFrame(data)
+    grid_df = pd.DataFrame(
+        {
+            "cell_id": data["cell_id"],
+            "block_id": [f"b_{i % 5}_0" for i in range(n)],
+            "in_study_area": [True] * n,
+        }
+    )
+    labels_df = pd.DataFrame(
+        {
+            "cell_id": data["cell_id"],
+            "label": [1 if i < 6 else 0 for i in range(n)],
+        }
+    )
+    coef_df = compute_lr_coefficients(features_df, labels_df, grid_df)
+    assert set(coef_df["ablation"].unique()) == {"all_families", "no_high_risk", "low_risk_only"}
+    assert len(coef_df) == 18 + 14 + 5
+    assert (coef_df["odds_ratio"] > 0).all()
