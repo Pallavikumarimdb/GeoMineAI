@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Data & Artifacts (hard rule: no large data files in git)
+data/
+artifacts/
+
+# Environment & OS
+.env
+.DS_Store
+Thumbs.db

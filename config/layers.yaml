@@ -1,0 +1,3 @@
+# Layer inventory roles (populated in Phase 1 and approved at Gate 1)
+# Valid roles: feature_candidate, ga_baseline_output, possible_leakage, label_source, unusable
+layers: {}

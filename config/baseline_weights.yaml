@@ -1,0 +1,11 @@
+# Mineral-system component weights for the transparent baseline model.
+# Weights are set by geological reasoning (never tuned on deposit locations).
+# Must sum to 1.0.
+weights:
+  source: 0.25
+  energy: 0.25
+  pathway: 0.25
+  deposition: 0.25
+
+# Floor for component scores before taking log in weighted geometric mean
+eps: 0.01

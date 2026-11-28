@@ -1,0 +1,5 @@
+# Deposit-type mapping for IOCG prospectivity (populated after Phase 1/2 inspection)
+target_name: "IOCG"
+included_types: []
+excluded_types: []
+notes: "To be populated from Appendix A unique deposit types in Phase 2."

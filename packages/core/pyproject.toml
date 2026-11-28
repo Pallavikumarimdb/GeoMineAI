@@ -1,0 +1,33 @@
+[project]
+name = "geomine"
+version = "0.1.0"
+description = "GeoMine mineral prospectivity pipeline and models"
+requires-python = ">=3.11"
+dependencies = [
+    "typer>=0.12",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.2",
+    "pandera>=0.20",
+    "pandas>=2.2",
+    "pyarrow>=16.0",
+    "geopandas>=1.0",
+    "pyogrio>=0.9",
+    "rasterio>=1.3.10",
+    "numpy>=1.26",
+    "scipy>=1.13",
+    "scikit-learn>=1.5",
+    "matplotlib>=3.9",
+    "joblib>=1.4",
+    "pyyaml>=6.0",
+    "openpyxl>=3.1",
+]
+
+[project.scripts]
+geomine = "geomine.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/geomine"]
