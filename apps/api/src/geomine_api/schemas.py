@@ -1,0 +1,269 @@
+"""Typed Pydantic v2 response and request schemas for the GeoMine API.
+
+Docstrings and field descriptions are written for both human developers and
+LLM tool-calling consumers.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+    hint: str | None = None
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorDetail
+
+
+class HealthResponse(BaseModel):
+    """Service liveness and artifact readiness status."""
+
+    status: str = Field(examples=["ok"])
+    artifacts_loaded: bool
+    model_versions: dict[str, str]
+    uptime_s: float
+
+
+class MetaResponse(BaseModel):
+    """Metadata, grid geometry, model registry, validation summaries, and limitations."""
+
+    grid: dict[str, Any]
+    sources: list[str]
+    licence: str
+    models: list[dict[str, str]]
+    counts: dict[str, int]
+    validation: dict[str, Any]
+    limitations: list[str]
+    generated_at: str
+    config_hash: str
+
+
+class ComponentScores(BaseModel):
+    """Four mineral-system component scores in [0, 1] (rounded to 2 dp)."""
+
+    source: float
+    energy: float
+    pathway: float
+    deposition: float
+
+
+class CellResponse(BaseModel):
+    """Prospectivity score and component breakdown for a single grid cell.
+
+    Never includes Geoscience Australia (GA) comparison values.
+    """
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "cell_id": "c_375_400",
+                "query_lat": -20.70,
+                "query_lon": 140.50,
+                "cell_lat": -20.7064,
+                "cell_lon": 140.4952,
+                "score": 48.2,
+                "percentile": 95.4,
+                "components": {"source": 0.42, "energy": 0.65, "pathway": 0.50, "deposition": 0.35},
+                "confidence": "high",
+                "model": "baseline",
+                "model_version": "1.0.0",
+                "model_role": "primary",
+            }
+        }
+    )
+
+    cell_id: str
+    query_lat: float
+    query_lon: float
+    cell_lat: float
+    cell_lon: float
+    score: float
+    percentile: float
+    components: ComponentScores
+    confidence: Literal["high", "medium", "low"]
+    model: str
+    model_version: str
+    model_role: Literal["primary", "comparator"]
+
+
+class DriverItem(BaseModel):
+    """A single feature-family driver or limiting factor measured by lift vs regional median."""
+
+    text: str
+    family: str
+    component: str
+    lift: float
+
+
+class FamilyContribution(BaseModel):
+    """Family-level contribution (allocated log term for baseline; logit term for LR)."""
+
+    family: str
+    label: str
+    component: str
+    contribution: float
+    lift: float
+
+
+class ContributionsBlock(BaseModel):
+    """Component-level log terms (if baseline) and per-family contributions."""
+
+    component_log_terms: dict[str, float] | None = None
+    intercept: float | None = None
+    families: list[FamilyContribution]
+
+
+class CoverageBlock(BaseModel):
+    """Evidence-base coverage and data-completeness flags for a cell."""
+
+    evidence_bases_present: list[str]
+    evidence_bases_silent: list[str]
+    missing_layers: int
+    confidence: Literal["high", "medium", "low"]
+    notes: str
+
+
+class NearestDeposit(BaseModel):
+    """Nearest known IOCG deposit (for display/context only; never a model input)."""
+
+    name: str
+    distance_km: float
+    type: str
+
+
+class GAComparisonItem(BaseModel):
+    """Post-hoc comparison against one Geoscience Australia prospectivity map."""
+
+    score: float
+    percentile: float
+    percentile_diff: float
+    largest_component_gap: dict[str, Any]
+
+
+class ExplainResponse(CellResponse):
+    """Full per-cell explanation: score, contributions, lifts, coverage, and GA comparison."""
+
+    contributions: ContributionsBlock
+    top_drivers: list[DriverItem]
+    limiting_factors: list[DriverItem]
+    coverage: CoverageBlock
+    nearest_known_deposit: NearestDeposit | None
+    caveats: list[str]
+    comparison: dict[str, GAComparisonItem]
+
+
+class TargetItem(BaseModel):
+    """A ranked exploration target cell selected with spatial non-maximum suppression."""
+
+    rank: int
+    cell_id: str
+    lat: float
+    lon: float
+    score: float
+    percentile: float
+    confidence: Literal["high", "medium", "low"]
+    reason: str
+    nearest_known_deposit: NearestDeposit | None
+    top_drivers: list[DriverItem]
+
+
+class TargetsResponse(BaseModel):
+    """Ranked list of non-overlapping target cells matching spatial filters."""
+
+    params: dict[str, Any]
+    n_returned: int
+    message: str | None = None
+    targets: list[TargetItem]
+
+
+class RegionSpec(BaseModel):
+    """Region defined either by a WGS84 bbox [minlon, minlat, maxlon, maxlat] or circle."""
+
+    name: str | None = None
+    bbox: list[float] | None = Field(default=None, min_length=4, max_length=4)
+    lat: float | None = None
+    lon: float | None = None
+    radius_km: float | None = Field(default=None, ge=1.0, le=500.0)
+
+
+class CompareRequest(BaseModel):
+    """Request body for comparing two geographic regions."""
+
+    region_a: RegionSpec
+    region_b: RegionSpec
+    model: Literal["baseline", "logreg"] = "baseline"
+
+
+class RegionSummary(BaseModel):
+    """Aggregated prospectivity statistics for one geographic region."""
+
+    name: str
+    n_cells: int
+    area_km2: float
+    score_mean: float
+    score_median: float
+    score_p90: float
+    score_max: float
+    share_in_top_10pct_of_study_area: float
+    mean_components: ComponentScores
+    n_known_deposits: int
+    confidence_shares: dict[str, float]
+    common_top_drivers: list[str]
+    top_targets: list[TargetItem]
+
+
+class CompareResponse(BaseModel):
+    """Side-by-side comparison of two regions plus numeric differences (A - B)."""
+
+    model: str
+    region_a: RegionSummary
+    region_b: RegionSummary
+    difference: dict[str, float]
+
+
+class PlaceItem(BaseModel):
+    name: str
+    lat: float
+    lon: float
+    note: str
+
+
+class PlacesResponse(BaseModel):
+    places: list[PlaceItem]
+
+
+class LayerItem(BaseModel):
+    name: str
+    title: str
+    description: str
+    bounds: list[list[float]]
+    legend: str
+    width: int
+    height: int
+
+
+class LayersResponse(BaseModel):
+    layers: list[LayerItem]
+
+
+class AskRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+
+
+class GroundednessReport(BaseModel):
+    checked: bool
+    passed: bool
+    ungrounded_numbers: list[str]
+
+
+class AskResponse(BaseModel):
+    answer: str
+    tool_calls: list[dict[str, Any]]
+    groundedness: GroundednessReport
+    model: str

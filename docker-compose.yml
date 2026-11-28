@@ -1,0 +1,23 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: dev
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+      - ./config:/app/config:ro
+      - ./data:/app/data:ro
+    environment:
+      ARTIFACTS_DIR: /app/artifacts
+      CONFIG_DIR: /app/config
+      DATA_DIR: /app/data
+      CORS_ORIGINS: '["*"]'
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s

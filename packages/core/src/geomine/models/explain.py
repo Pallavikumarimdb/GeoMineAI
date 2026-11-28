@@ -345,11 +345,36 @@ def build_explain_logreg(
     return pd.DataFrame(out)
 
 
+def _format_val_rows(df: pd.DataFrame) -> list[dict[str, Any]]:
+    rows = []
+    for _, r in df.iterrows():
+        entry: dict[str, Any] = {
+            "model": str(r["model"]),
+            "auc": float(r["auc"]),
+            "auc_deposit_ci": [float(r["auc_ci_low"]), float(r["auc_ci_high"])],
+            "auc_block_ci": [float(r["block_auc_ci_low"]), float(r["block_auc_ci_high"])],
+        }
+        if "transfer" in r:
+            entry["transfer"] = str(r["transfer"])
+        for k in (5, 10, 20):
+            entry[f"capture_{k}"] = float(r[f"capture_{k}"])
+            entry[f"capture_{k}_deposit_ci"] = [
+                float(r[f"capture_{k}_ci_low"]),
+                float(r[f"capture_{k}_ci_high"]),
+            ]
+            entry[f"capture_{k}_block_ci"] = [
+                float(r[f"block_capture_{k}_ci_low"]),
+                float(r[f"block_capture_{k}_ci_high"]),
+            ]
+        rows.append(entry)
+    return rows
+
+
 def write_meta_json(
     cfg: GeoMineConfig,
     art_dir: Path,
 ) -> Path:
-    """Write `<artifacts_dir>/meta.json` summarizing grid, counts, and CV metrics."""
+    """Write `<artifacts_dir>/meta.json` summarizing grid, counts, validation, and models."""
     grid_df = pd.read_parquet(art_dir / "grid.parquet")
     labels_df = pd.read_parquet(art_dir / "labels.parquet")
 
@@ -366,7 +391,45 @@ def write_meta_json(
     if cv_path.exists():
         cv_summary = pd.read_parquet(cv_path).to_dict(orient="records")
 
+    validation: dict[str, Any] = {}
+    if cv_path.exists():
+        s_df = pd.read_parquet(cv_path)
+        validation["pooled"] = {
+            "n_deposits": int(s_df["n_deposits"].iloc[0]),
+            "n_blocks": int(s_df["n_pos_blocks"].iloc[0]),
+            "models": _format_val_rows(s_df),
+        }
+    buf_path = art_dir / "cv_buffered.parquet"
+    if buf_path.exists():
+        b_df = pd.read_parquet(buf_path)
+        validation["buffered_50km"] = {
+            "n_deposits": int(b_df["n_deposits"].iloc[0]),
+            "n_blocks": int(b_df["n_pos_blocks"].iloc[0]),
+            "models": _format_val_rows(b_df),
+        }
+    lodo_path = art_dir / "cv_lodo.parquet"
+    if lodo_path.exists():
+        l_df = pd.read_parquet(lodo_path)
+        validation["lodo"] = {
+            "indicative_note": "indicative: 4 blocks per district",
+            "transfers": _format_val_rows(l_df),
+        }
+    bl_abl_path = art_dir / "cv_baseline_ablations.parquet"
+    if bl_abl_path.exists():
+        ba_df = pd.read_parquet(bl_abl_path)
+        validation["baseline_ablations"] = {
+            "n_deposits": int(ba_df["n_deposits"].iloc[0]),
+            "n_blocks": int(ba_df["n_pos_blocks"].iloc[0]),
+            "models": _format_val_rows(ba_df),
+        }
+
     artifacts = sorted(p.name for p in art_dir.iterdir() if p.is_file() and p.name != "meta.json")
+    nrows = int(grid_df["row"].max() + 1)
+    ncols = int(grid_df["col"].max() + 1)
+    bounds_wgs84 = [
+        [float(valid_df["lat"].min()), float(valid_df["lon"].min())],
+        [float(valid_df["lat"].max()), float(valid_df["lon"].max())],
+    ]
 
     meta = {
         "profile": cfg.grid.active_profile,
@@ -374,6 +437,14 @@ def write_meta_json(
         "block_size_m": cfg.grid.block_size_m,
         "crs_metric": cfg.grid.crs_metric,
         "crs_source": cfg.grid.crs_source,
+        "grid": {
+            "crs": cfg.grid.crs_metric,
+            "cell_size_m": cfg.grid.cell_size_m,
+            "rows": nrows,
+            "cols": ncols,
+            "n_valid_cells": int(len(valid_df)),
+            "bounds_wgs84": bounds_wgs84,
+        },
         "config_hash": cfg.config_hash(),
         "generated_at_utc": datetime.now(UTC).isoformat(),
         "counts": {
@@ -382,8 +453,24 @@ def write_meta_json(
             "spatial_blocks": int(valid_df["block_id"].nunique()),
             "positive_cells": n_pos,
         },
+        "models": [
+            {"id": "baseline", "version": "1.0.0", "role": "primary"},
+            {"id": "logreg", "version": "1.0.0", "role": "comparator"},
+            {"id": "ga_comprehensive", "version": "GA-2020", "role": "comparator"},
+            {"id": "ga_consistent", "version": "GA-2020", "role": "comparator"},
+        ],
+        "validation": validation,
         "cv_summary": cv_summary,
+        "limitations": [
+            "Positive-unlabelled problem: unlabelled cells include barren ground and "
+            "undiscovered deposits.",
+            "Only 25 positive cells in 8 spatial blocks across 2 districts; top models' "
+            "95% CIs overlap.",
+            "LR does not transfer across districts (7/14 no_high_risk coefficients flip sign).",
+            "Baseline inputs are GA criterion layers that may embed prior geological knowledge.",
+        ],
         "artifacts": artifacts,
+        "licence": "Contains data from Geoscience Australia, licensed under CC BY 4.0.",
         "attribution": "Contains data from Geoscience Australia, licensed under CC BY 4.0.",
     }
 

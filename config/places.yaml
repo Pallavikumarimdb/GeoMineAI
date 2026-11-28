@@ -1,0 +1,14 @@
+# Reference town centres in the Tennant Creek - Mount Isa study area.
+places:
+  - name: Tennant Creek
+    lat: -19.65
+    lon: 134.19
+    note: approximate town centre
+  - name: Cloncurry
+    lat: -20.70
+    lon: 140.50
+    note: approximate town centre
+  - name: Mount Isa
+    lat: -20.7256
+    lon: 139.4927
+    note: approximate town centre

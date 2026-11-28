@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Install workspace dependencies
+        run: uv sync --all-packages --all-extras
+      - name: Lint with ruff
+        run: |
+          uv run ruff check packages/ apps/
+          uv run ruff format --check packages/ apps/
+      - name: Run unit & synthetic API tests
+        run: uv run pytest -m "not integration"
+      - name: Build API Docker image
+        run: docker build -f apps/api/Dockerfile --target dev -t geomine-api:ci .

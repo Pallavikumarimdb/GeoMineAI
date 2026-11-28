@@ -1,0 +1,28 @@
+[project]
+name = "geomine-api"
+version = "0.1.0"
+description = "FastAPI backend for GeoMine mineral prospectivity"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pandas>=2.2",
+    "pyarrow>=16.0",
+    "numpy>=1.26",
+    "scipy>=1.13",
+    "pyproj>=3.6",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.2",
+    "pyyaml>=6.0",
+    "geomine",
+]
+
+[tool.uv.sources]
+geomine = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/geomine_api"]
