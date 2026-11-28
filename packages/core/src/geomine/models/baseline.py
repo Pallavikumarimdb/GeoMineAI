@@ -31,7 +31,33 @@ from geomine.cache import compute_step_key, is_step_cached, write_step_cache
 from geomine.checks import assert_grid_alignment, assert_no_extreme_values
 from geomine.config import load_config
 from geomine.contracts import BaselineScoresSchema
-from geomine.features.registry import COMPONENT_FAMILIES
+from geomine.features.registry import COMPONENT_FAMILIES, HIGH_RISK_FAMILIES
+
+
+def baseline_ablation_specs(
+    weights: dict[str, float],
+) -> list[tuple[str, dict[str, list[str]], dict[str, float]]]:
+    """Return (name, component_families, weights) for Gate 3b baseline ablations:
+    (a) all 18 families, (b) without 4 high-risk families, (c) drop-one-component.
+    """
+    specs: list[tuple[str, dict[str, list[str]], dict[str, float]]] = [
+        ("baseline_all_18", COMPONENT_FAMILIES, weights),
+        (
+            "baseline_no_high_risk",
+            {
+                comp: [f for f in fams if f not in HIGH_RISK_FAMILIES]
+                for comp, fams in COMPONENT_FAMILIES.items()
+            },
+            weights,
+        ),
+    ]
+    for drop_comp in COMPONENT_FAMILIES:
+        kept_comps = {c: fams for c, fams in COMPONENT_FAMILIES.items() if c != drop_comp}
+        w_val = 1.0 / len(kept_comps)
+        kept_weights = {c: w_val for c in kept_comps}
+        specs.append((f"baseline_drop_{drop_comp}", kept_comps, kept_weights))
+    return specs
+
 
 # ---------------------------------------------------------------------------
 # Core scoring function

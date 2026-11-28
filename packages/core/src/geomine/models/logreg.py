@@ -38,6 +38,7 @@ from geomine.features.registry import (
     HIGH_RISK_FAMILIES,
     LOW_RISK_FAMILIES,
 )
+from geomine.models.baseline import baseline_ablation_specs, compute_baseline_scores
 from geomine.validation.metrics import (
     block_bootstrap_pooled_metrics,
     bootstrap_pooled_metrics,
@@ -120,12 +121,15 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
     out_lodo = art_dir / "cv_lodo.parquet"
     out_per_district = art_dir / "cv_per_district.parquet"
     out_pairs = art_dir / "cross_block_pairs.parquet"
+    out_buf_folds = art_dir / "cv_buffered_folds.parquet"
+    out_bl_abl = art_dir / "cv_baseline_ablations.parquet"
+    out_bl_lodo = art_dir / "cv_baseline_lodo.parquet"
 
     cache_dir = cfg.paths.interim_dir / ".cache"
     step_key = compute_step_key(
         cfg.config_hash(),
         [features_path, labels_path, grid_path],
-        extra=f"train_v3:{cfg.grid.active_profile}",
+        extra=f"train_v4:{cfg.grid.active_profile}",
     )
     if is_step_cached(
         cache_dir,
@@ -142,6 +146,9 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
             out_lodo,
             out_per_district,
             out_pairs,
+            out_buf_folds,
+            out_bl_abl,
+            out_bl_lodo,
         ],
         force,
     ):
@@ -268,14 +275,31 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
             )
 
     # -----------------------------------------------------------------------
-    # 50 km Buffered Spatial Block CV (repeat 0)
+    # 50 km Buffered Spatial Block CV (repeat 0) + per-fold diagnostics
     # -----------------------------------------------------------------------
-    buf_rows: list[dict[str, Any]] = []
+    unbuf_rep0 = list(spatial_block_cv_splits(grid_df, labels_df, n_folds=5, seed=REPEAT_SEEDS[0]))
     buf_splits = list(
         buffered_spatial_block_cv_splits(
             grid_df, labels_df, buffer_m=50000.0, n_folds=5, seed=REPEAT_SEEDS[0]
         )
     )
+    buf_fold_diag: list[dict[str, Any]] = []
+    for f_idx, ((tr_u, te_u), (tr_b, _)) in enumerate(zip(unbuf_rep0, buf_splits, strict=False)):
+        te_pos_blks = sorted(set(valid_blocks[te_u][y[te_u] == 1]))
+        tr_pos_after = int(y[tr_b].sum())
+        buf_fold_diag.append(
+            {
+                "fold": f_idx,
+                "test_pos_blocks": ", ".join(te_pos_blks),
+                "n_test_pos": int(y[te_u].sum()),
+                "train_pos_before": int(y[tr_u].sum()),
+                "train_pos_after": tr_pos_after,
+                "skipped": tr_pos_after == 0,
+            }
+        )
+    pd.DataFrame(buf_fold_diag).to_parquet(out_buf_folds, index=False)
+
+    buf_rows: list[dict[str, Any]] = []
     for ablation in ABLATIONS:
         feat_cols = _ablation_columns(ablation, available_fams)
         X = valid_features[feat_cols].to_numpy(dtype=np.float64)
@@ -353,6 +377,37 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
             )
             dist_perf_rows.append({"district": d_name, "model": model_name, **boot, **b_boot})
     pd.DataFrame(dist_perf_rows).to_parquet(out_per_district, index=False)
+
+    # -----------------------------------------------------------------------
+    # Baseline ablations (no fitting on deposits)
+    # -----------------------------------------------------------------------
+    bl_weights = {k: v for k, v in cfg.baseline_weights.weights.items()}
+    bl_eps = cfg.baseline_weights.eps
+    rep0_splits = list(spatial_block_cv_splits(grid_df, labels_df, n_folds=5, seed=REPEAT_SEEDS[0]))
+
+    bl_abl_rows: list[dict[str, Any]] = []
+    bl_lodo_rows: list[dict[str, Any]] = []
+    for bl_name, comp_map, w_map in baseline_ablation_specs(bl_weights):
+        bl_sc = compute_baseline_scores(valid_features, comp_map, w_map, eps=bl_eps).to_numpy()
+        py = [y[te] for _, te in rep0_splits]
+        pr = [fold_percentile_ranks(bl_sc[te]) for _, te in rep0_splits]
+        pb = [valid_blocks[te] for _, te in rep0_splits]
+        y_p, r_p, b_p = np.concatenate(py), np.concatenate(pr), np.concatenate(pb)
+        boot = bootstrap_pooled_metrics(y_p, r_p, n_boot=2000, seed=42)
+        b_boot = block_bootstrap_pooled_metrics(y_p, r_p, b_p, n_boot=2000, seed=42)
+        bl_abl_rows.append({"model": bl_name, **boot, **b_boot})
+
+        if bl_name in ("baseline_all_18", "baseline_no_high_risk"):
+            for split_name, _, te in lodo_splits(grid_df, lon_split=137.0):
+                r_te = fold_percentile_ranks(bl_sc[te])
+                l_boot = bootstrap_pooled_metrics(y[te], r_te, n_boot=2000, seed=42)
+                lb_boot = block_bootstrap_pooled_metrics(
+                    y[te], r_te, valid_blocks[te], n_boot=2000, seed=42
+                )
+                bl_lodo_rows.append({"transfer": split_name, "model": bl_name, **l_boot, **lb_boot})
+
+    pd.DataFrame(bl_abl_rows).to_parquet(out_bl_abl, index=False)
+    pd.DataFrame(bl_lodo_rows).to_parquet(out_bl_lodo, index=False)
 
     # -----------------------------------------------------------------------
     # Random-split CV contrast (NOT a valid headline metric)

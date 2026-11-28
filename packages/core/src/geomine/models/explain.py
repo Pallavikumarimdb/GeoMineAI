@@ -114,6 +114,56 @@ def compute_lr_coefficients(
     return pd.DataFrame(rows)
 
 
+def compute_lr_district_coefficients(
+    features_df: pd.DataFrame,
+    labels_df: pd.DataFrame,
+    grid_df: pd.DataFrame,
+    ablation: str = "no_high_risk",
+    lon_split: float = 137.0,
+) -> pd.DataFrame:
+    """Compare standardized LR coefficients fitted on TC only, Cloncurry-MtIsa only, and all."""
+    valid_mask = grid_df["in_study_area"].to_numpy()
+    vg = grid_df[valid_mask].reset_index(drop=True)
+    vf = features_df[valid_mask].reset_index(drop=True)
+    vl = vf[["cell_id"]].merge(labels_df[["cell_id", "label"]], on="cell_id", how="left")
+    y = vl["label"].fillna(0).astype(int).to_numpy()
+
+    available_fams = [s.family for s in FAMILY_REGISTRY if s.family in vf.columns]
+    cols = _ablation_columns(ablation, available_fams)
+    X = vf[cols].to_numpy(dtype=np.float64)
+
+    tc_mask = (vg["lon"] < lon_split).to_numpy()
+    mi_mask = ~tc_mask
+
+    coefs_by_scope: dict[str, np.ndarray] = {}
+    for scope, mask in [
+        ("tc", tc_mask),
+        ("mt_isa", mi_mask),
+        ("all", np.ones(len(vg), dtype=bool)),
+    ]:
+        pipe = _make_pipeline()
+        pipe.fit(X[mask], y[mask])
+        coefs_by_scope[scope] = pipe.named_steps["lr"].coef_[0]
+
+    rows: list[dict[str, Any]] = []
+    for j, fam in enumerate(cols):
+        c_tc = float(coefs_by_scope["tc"][j])
+        c_mi = float(coefs_by_scope["mt_isa"][j])
+        c_all = float(coefs_by_scope["all"][j])
+        spec = FAMILY_BY_NAME[fam]
+        rows.append(
+            {
+                "family": fam,
+                "component": spec.component,
+                "coef_tc": c_tc,
+                "coef_mt_isa": c_mi,
+                "coef_all": c_all,
+                "sign_flip_tc_vs_mt_isa": bool((c_tc * c_mi) < 0),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
 def build_explain_baseline(
     cfg: GeoMineConfig,
     features_df: pd.DataFrame,
@@ -324,6 +374,11 @@ def run_explain(profile: str | None = None) -> tuple[Path, Path]:
     coef_df = compute_lr_coefficients(features_df, labels_df, grid_df)
     coef_path = art_dir / "lr_coefficients.parquet"
     coef_df.to_parquet(coef_path, index=False)
+
+    dist_coef_df = compute_lr_district_coefficients(
+        features_df, labels_df, grid_df, ablation="no_high_risk"
+    )
+    dist_coef_df.to_parquet(art_dir / "lr_district_coefficients.parquet", index=False)
 
     exp_bl = build_explain_baseline(cfg, features_df, coverage_df, grid_df, ga_posthoc_df)
     exp_bl.to_parquet(art_dir / "explain_baseline.parquet", index=False)

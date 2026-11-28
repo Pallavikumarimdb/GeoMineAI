@@ -119,8 +119,8 @@ def run_all(
     features(force=force, profile=profile)
     baseline(force=force, profile=profile)
     train(force=force, profile=profile)
-    evaluate(profile=profile)
     explain(profile=profile)
+    evaluate(profile=profile)
 
 
 if __name__ == "__main__":

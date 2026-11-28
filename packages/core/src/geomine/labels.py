@@ -238,6 +238,12 @@ def _format_labels_md(cfg: GeoMineConfig, stats: dict[str, Any]) -> str:
             "",
             "## 3. Positive Deposits (28 Deposits / 25 Unique Cells)",
             "",
+            "`Footprint Cov.` is each cell's fraction of area inside `Blank_raster` "
+            "(`grid_df['footprint_coverage']`). All 28 rows—including **Starra** "
+            "(`c_429_395`, `-21.6818°`), **Mount Elliott**, and **SWAN** (`c_421_396`)—lie "
+            "completely inside the `Blank_raster` southern boundary (`-21.6905°`) and have "
+            "`1.000` coverage.",
+            "",
             "| Deposit | Principal Type | District | Lon | Lat | Cell ID | Block ID | "
             "Footprint Cov. | Composite |",
             "|---|---|---|---|---|---|---|---:|---|",

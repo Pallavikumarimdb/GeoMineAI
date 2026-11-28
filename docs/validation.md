@@ -98,9 +98,17 @@ Total positive deposits ranking below the 50th percentile under `baseline` or `n
 
 ## 7. Buffered Spatial CV (50 km Exclusion) vs Unbuffered (100 km Blocks)
 
-Folds skipped because 50 km buffer removed all training positives: **1** (remaining held-out deposits evaluated: **20**).
+Folds skipped because 50 km buffer removed all training positives: **1** (all models evaluated on the same remaining **20** held-out deposits; unbuffered column has `n = 25` deposits).
 
-| Model | Unbuffered AUC [Block CI] | 50 km Buffered AUC [Block CI] | Unbuf Cap@10% | Buffered Cap@10% |
+| Fold | Test Positive Blocks | Test Pos | Train Pos Before Buffer | Train Pos After 50 km Buffer | Status |
+|---:|---|---:|---:|---:|---|
+| 0 | `b_2_-22, b_8_-24` | 10 | 15 | 4 | ok |
+| 1 | `b_1_-21, b_8_-23` | 5 | 20 | 0 | SKIPPED (0 train pos) |
+| 2 | `b_2_-21, b_8_-22` | 5 | 20 | 7 | ok |
+| 3 | `b_9_-23` | 3 | 22 | 18 | ok |
+| 4 | `b_1_-22` | 2 | 23 | 8 | ok |
+
+| Model | Unbuffered (n=25) AUC [Block CI] | 50 km Buffered (n=20) AUC [Block CI] | Unbuf Cap@10% | Buffered Cap@10% |
 |---|---:|---:|---:|---:|
 | `no_high_risk` | 0.933 [0.884, 0.959] | 0.636 [0.405, 0.821] | 68.0% | 30.0% |
 | `baseline` | 0.898 [0.792, 0.965] | 0.920 [0.780, 0.973] | 80.0% | 80.0% |
@@ -113,26 +121,26 @@ Cross-block positive pairs `<= 20 km` apart: **4** (assigned to **different** fo
 
 ## 8. Leave-One-District-Out Transfer (Extra, Clearly Labelled)
 
-Train on Tennant Creek (`lon < 137`, 15 positives) -> test Cloncurry-Mount Isa (10 positives), and reverse, with `4` positive blocks per test district:
+Train on Tennant Creek (`lon < 137`, 15 positives) -> test Cloncurry-Mount Isa (10 positives), and reverse. Block CIs are **indicative: 4 blocks per district**.
 
-| Transfer | Model | AUC [Block 95% CI] | Cap@5% | Cap@10% | Cap@20% |
-|---|---|---:|---:|---:|---:|
-| Train TC -> Test Cloncurry-MtIsa | `all_families` | 0.235 [0.095, 0.450] | 0.0% | 0.0% | 10.0% |
-| Train TC -> Test Cloncurry-MtIsa | `no_high_risk` | 0.350 [0.241, 0.460] | 0.0% | 0.0% | 0.0% |
-| Train TC -> Test Cloncurry-MtIsa | `low_risk_only` | 0.304 [0.273, 0.368] | 0.0% | 0.0% | 0.0% |
-| Train TC -> Test Cloncurry-MtIsa | `baseline` | 0.800 [0.755, 0.868] | 0.0% | 50.0% | 50.3% |
-| Train TC -> Test Cloncurry-MtIsa | `ga_comprehensive` | 0.773 [0.697, 0.850] | 0.0% | 26.5% | 70.0% |
-| Train TC -> Test Cloncurry-MtIsa | `ga_consistent` | 0.932 [0.894, 0.974] | 80.0% | 90.0% | 90.0% |
-| Train Cloncurry-MtIsa -> Test TC | `all_families` | 0.547 [0.164, 0.663] | 6.7% | 33.3% | 33.3% |
-| Train Cloncurry-MtIsa -> Test TC | `no_high_risk` | 0.162 [0.074, 0.191] | 0.0% | 0.0% | 0.0% |
-| Train Cloncurry-MtIsa -> Test TC | `low_risk_only` | 0.395 [0.375, 0.464] | 0.0% | 0.0% | 0.0% |
-| Train Cloncurry-MtIsa -> Test TC | `baseline` | 0.975 [0.916, 0.992] | 86.7% | 86.7% | 100.0% |
-| Train Cloncurry-MtIsa -> Test TC | `ga_comprehensive` | 0.953 [0.886, 0.972] | 73.3% | 86.7% | 100.0% |
-| Train Cloncurry-MtIsa -> Test TC | `ga_consistent` | 0.827 [0.627, 0.877] | 0.0% | 20.0% | 86.7% |
+| Transfer | Model | n_dep | AUC [Indicative Block CI: 4 blocks] | Cap@5% | Cap@10% | Cap@20% |
+|---|---|---:|---:|---:|---:|---:|
+| Train TC -> Test Cloncurry-MtIsa | `all_families` | 10 | 0.235 [0.095, 0.450] | 0.0% | 0.0% | 10.0% |
+| Train TC -> Test Cloncurry-MtIsa | `no_high_risk` | 10 | 0.350 [0.241, 0.460] | 0.0% | 0.0% | 0.0% |
+| Train TC -> Test Cloncurry-MtIsa | `low_risk_only` | 10 | 0.304 [0.273, 0.368] | 0.0% | 0.0% | 0.0% |
+| Train TC -> Test Cloncurry-MtIsa | `baseline` | 10 | 0.800 [0.755, 0.868] | 0.0% | 50.0% | 50.3% |
+| Train TC -> Test Cloncurry-MtIsa | `ga_comprehensive` | 10 | 0.773 [0.697, 0.850] | 0.0% | 26.5% | 70.0% |
+| Train TC -> Test Cloncurry-MtIsa | `ga_consistent` | 10 | 0.932 [0.894, 0.974] | 80.0% | 90.0% | 90.0% |
+| Train Cloncurry-MtIsa -> Test TC | `all_families` | 15 | 0.547 [0.164, 0.663] | 6.7% | 33.3% | 33.3% |
+| Train Cloncurry-MtIsa -> Test TC | `no_high_risk` | 15 | 0.162 [0.074, 0.191] | 0.0% | 0.0% | 0.0% |
+| Train Cloncurry-MtIsa -> Test TC | `low_risk_only` | 15 | 0.395 [0.375, 0.464] | 0.0% | 0.0% | 0.0% |
+| Train Cloncurry-MtIsa -> Test TC | `baseline` | 15 | 0.975 [0.916, 0.992] | 86.7% | 86.7% | 100.0% |
+| Train Cloncurry-MtIsa -> Test TC | `ga_comprehensive` | 15 | 0.953 [0.886, 0.972] | 73.3% | 86.7% | 100.0% |
+| Train Cloncurry-MtIsa -> Test TC | `ga_consistent` | 15 | 0.827 [0.627, 0.877] | 0.0% | 20.0% | 86.7% |
 
 ## 9. Per-District Held-Out Metrics (Repeat 0 Spatial CV)
 
-| District | Model | n_dep | AUC [Block 95% CI] | Cap@5% | Cap@10% | Cap@20% |
+| District | Model | n_dep | AUC [Indicative Block CI: 4 blocks] | Cap@5% | Cap@10% | Cap@20% |
 |---|---|---:|---:|---:|---:|---:|
 | Tennant Creek | `all_families` | 15 | 0.879 [0.508, 0.991] | 80.0% | 80.0% | 80.0% |
 | Cloncurry-Mount Isa | `all_families` | 10 | 0.936 [0.898, 0.964] | 40.0% | 70.0% | 100.0% |
@@ -147,6 +155,49 @@ Train on Tennant Creek (`lon < 137`, 15 positives) -> test Cloncurry-Mount Isa (
 | Tennant Creek | `ga_consistent` | 15 | 0.809 [0.640, 0.866] | 0.0% | 6.7% | 73.3% |
 | Cloncurry-Mount Isa | `ga_consistent` | 10 | 0.931 [0.889, 0.975] | 80.0% | 80.0% | 90.0% |
 
-## 10. What 25 Positives in 2 Districts Can and Cannot Support
+## 10. Baseline Ablations (Zero Fitting on Deposits)
+
+| Baseline Variant | AUC [Block 95% CI] | Cap@5% | Cap@10% | Cap@20% |
+|---|---:|---:|---:|---:|
+| `baseline_all_18` | 0.898 [0.792, 0.965] | 52.0% | 80.0% | 84.0% |
+| `baseline_no_high_risk` | 0.882 [0.793, 0.934] | 56.0% | 72.0% | 80.0% |
+| `baseline_drop_source` | 0.868 [0.736, 0.952] | 48.0% | 76.0% | 80.0% |
+| `baseline_drop_energy` | 0.922 [0.850, 0.967] | 68.0% | 76.0% | 84.0% |
+| `baseline_drop_pathway` | 0.877 [0.750, 0.958] | 52.0% | 60.0% | 80.0% |
+| `baseline_drop_deposition` | 0.879 [0.762, 0.960] | 60.0% | 60.0% | 84.0% |
+
+**Note**: Removing the 4 high-risk families (`baseline_no_high_risk`, AUC 0.882) changes AUC by `-0.017` vs `baseline_all_18` (0.898).
+
+### Baseline Ablations LODO (Indicative: 4 blocks per district)
+
+| Transfer | Baseline Variant | AUC [Indicative Block CI] | Cap@10% | Cap@20% |
+|---|---|---:|---:|---:|
+| Train TC -> Test Cloncurry-MtIsa | `baseline_all_18` | 0.800 [0.755, 0.868] | 50.0% | 50.3% |
+| Train Cloncurry-MtIsa -> Test TC | `baseline_all_18` | 0.975 [0.916, 0.992] | 86.7% | 100.0% |
+| Train TC -> Test Cloncurry-MtIsa | `baseline_no_high_risk` | 0.805 [0.751, 0.874] | 50.0% | 50.0% |
+| Train Cloncurry-MtIsa -> Test TC | `baseline_no_high_risk` | 0.942 [0.903, 0.952] | 73.3% | 93.3% |
+
+## 11. LR Standardized Coefficients by District (`no_high_risk`)
+
+Comparing standardized logistic-regression weights fitted on Tennant Creek only, Cloncurry-Mount Isa only, and all data (**7** of 14 families flip sign between districts):
+
+| Family | Component | Coef (TC) | Coef (Mt Isa) | Coef (All) | Sign Flip? |
+|---|---|---:|---:|---:|---|
+| `S1` | source | -6.308 | +0.278 | -5.206 | YES |
+| `S2` | source | +0.245 | -0.884 | +0.092 | YES |
+| `S3` | source | -0.022 | -0.092 | +0.522 | no |
+| `S6` | source | -2.983 | +10.788 | +3.953 | YES |
+| `D1` | energy | +5.857 | -4.496 | +1.437 | YES |
+| `D2` | energy | +8.308 | -1.833 | +0.037 | YES |
+| `D3` | energy | -0.933 | +2.804 | +2.341 | YES |
+| `P1` | pathway | +0.832 | -12.116 | +0.163 | YES |
+| `P2` | pathway | +0.708 | +2.541 | +1.621 | no |
+| `P3` | pathway | +0.124 | +2.569 | +1.531 | no |
+| `P4` | pathway | -3.305 | -2.030 | -1.912 | no |
+| `T1b` | deposition | +0.392 | +0.756 | +0.688 | no |
+| `T1c` | deposition | -4.140 | -5.613 | -6.145 | no |
+| `T2` | deposition | -4.263 | -1.503 | -1.213 | no |
+
+## 12. What 25 Positives in 2 Districts Can and Cannot Support
 
 With only 25 positive grid cells concentrated in 8 spatial blocks across two mineralised districts (Tennant Creek and Cloncurry-Mount Isa), this prototype can test whether broad mineral-system proxies rank known IOCG districts above the regional background and can expose obvious overfitting (such as `all_families` collapsing on sparse alteration layers in Fold 4). It **cannot** reliably distinguish small AUC differences between top-performing models (all top 95% block-bootstrap CIs overlap), cannot support fine-grained feature selection or hyperparameter tuning, and cannot guarantee transferability to greenfield areas outside these two well-mapped districts—especially because unlabelled cells include both true barren ground and undiscovered deposits.

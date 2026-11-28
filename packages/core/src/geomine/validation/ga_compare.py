@@ -299,6 +299,7 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
 
     # 7. Buffered spatial CV (50 km exclusion) & cross-block <=20 km pairs
     buf_path = art_dir / "cv_buffered.parquet"
+    buf_folds_path = art_dir / "cv_buffered_folds.parquet"
     pairs_path = art_dir / "cross_block_pairs.parquet"
     if buf_path.exists():
         buf_df = pd.read_parquet(buf_path).set_index("model")
@@ -313,10 +314,34 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
                 "## 7. Buffered Spatial CV (50 km Exclusion) vs Unbuffered (100 km Blocks)",
                 "",
                 f"Folds skipped because 50 km buffer removed all training positives: **{n_skip}** "
-                f"(remaining held-out deposits evaluated: **{n_buf_dep}**).",
+                f"(all models evaluated on the same remaining **{n_buf_dep}** held-out deposits; "
+                f"unbuffered column has `n = {n_dep}` deposits).",
                 "",
-                "| Model | Unbuffered AUC [Block CI] | 50 km Buffered AUC [Block CI] | "
-                "Unbuf Cap@10% | Buffered Cap@10% |",
+            ]
+        )
+        if buf_folds_path.exists():
+            bf_df = pd.read_parquet(buf_folds_path)
+            lines.extend(
+                [
+                    "| Fold | Test Positive Blocks | Test Pos | Train Pos Before Buffer | "
+                    "Train Pos After 50 km Buffer | Status |",
+                    "|---:|---|---:|---:|---:|---|",
+                ]
+            )
+            for _, bf in bf_df.iterrows():
+                status = "SKIPPED (0 train pos)" if bf["skipped"] else "ok"
+                lines.append(
+                    f"| {int(bf['fold'])} | `{bf['test_pos_blocks']}` | "
+                    f"{int(bf['n_test_pos'])} | {int(bf['train_pos_before'])} | "
+                    f"{int(bf['train_pos_after'])} | {status} |"
+                )
+            lines.append("")
+
+        lines.extend(
+            [
+                f"| Model | Unbuffered (n={n_dep}) AUC [Block CI] | "
+                f"50 km Buffered (n={n_buf_dep}) AUC [Block CI] | "
+                f"Unbuf Cap@10% | Buffered Cap@10% |",
                 "|---|---:|---:|---:|---:|",
             ]
         )
@@ -350,16 +375,17 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
                 "## 8. Leave-One-District-Out Transfer (Extra, Clearly Labelled)",
                 "",
                 "Train on Tennant Creek (`lon < 137`, 15 positives) -> test Cloncurry-Mount Isa "
-                "(10 positives), and reverse, with `4` positive blocks per test district:",
+                "(10 positives), and reverse. Block CIs are **indicative: 4 blocks per district**.",
                 "",
-                "| Transfer | Model | AUC [Block 95% CI] | Cap@5% | Cap@10% | Cap@20% |",
-                "|---|---|---:|---:|---:|---:|",
+                "| Transfer | Model | n_dep | AUC [Indicative Block CI: 4 blocks] | "
+                "Cap@5% | Cap@10% | Cap@20% |",
+                "|---|---|---:|---:|---:|---:|---:|",
             ]
         )
         for _, r in lodo_df.iterrows():
             lines.append(
-                f"| {r['transfer']} | `{r['model']}` | {r['auc']:.3f} "
-                f"[{r['block_auc_ci_low']:.3f}, {r['block_auc_ci_high']:.3f}] | "
+                f"| {r['transfer']} | `{r['model']}` | {int(r['n_deposits'])} | "
+                f"{r['auc']:.3f} [{r['block_auc_ci_low']:.3f}, {r['block_auc_ci_high']:.3f}] | "
                 f"{r['capture_5'] * 100:.1f}% | {r['capture_10'] * 100:.1f}% | "
                 f"{r['capture_20'] * 100:.1f}% |"
             )
@@ -373,7 +399,8 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
                 "",
                 "## 9. Per-District Held-Out Metrics (Repeat 0 Spatial CV)",
                 "",
-                "| District | Model | n_dep | AUC [Block 95% CI] | Cap@5% | Cap@10% | Cap@20% |",
+                "| District | Model | n_dep | AUC [Indicative Block CI: 4 blocks] | "
+                "Cap@5% | Cap@10% | Cap@20% |",
                 "|---|---|---:|---:|---:|---:|---:|",
             ]
         )
@@ -385,11 +412,88 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
                 f"{r['capture_20'] * 100:.1f}% |"
             )
 
-    # 10. Plain-language scope paragraph
+    # 10. Baseline ablations (no fitting on deposits)
+    bl_abl_path = art_dir / "cv_baseline_ablations.parquet"
+    bl_lodo_path = art_dir / "cv_baseline_lodo.parquet"
+    if bl_abl_path.exists():
+        bl_abl = pd.read_parquet(bl_abl_path)
+        lines.extend(
+            [
+                "",
+                "## 10. Baseline Ablations (Zero Fitting on Deposits)",
+                "",
+                "| Baseline Variant | AUC [Block 95% CI] | Cap@5% | Cap@10% | Cap@20% |",
+                "|---|---:|---:|---:|---:|",
+            ]
+        )
+        for _, r in bl_abl.iterrows():
+            lines.append(
+                f"| `{r['model']}` | {r['auc']:.3f} "
+                f"[{r['block_auc_ci_low']:.3f}, {r['block_auc_ci_high']:.3f}] | "
+                f"{r['capture_5'] * 100:.1f}% | {r['capture_10'] * 100:.1f}% | "
+                f"{r['capture_20'] * 100:.1f}% |"
+            )
+        all_auc = float(bl_abl.loc[bl_abl["model"] == "baseline_all_18", "auc"].iloc[0])
+        nh_auc = float(bl_abl.loc[bl_abl["model"] == "baseline_no_high_risk", "auc"].iloc[0])
+        if nh_auc < all_auc - 0.05:
+            lines.append(
+                f"\n**Note**: Removing the 4 high-risk families (`baseline_no_high_risk`, AUC "
+                f"{nh_auc:.3f}) is substantially worse than `baseline_all_18` (AUC {all_auc:.3f})."
+            )
+        else:
+            lines.append(
+                f"\n**Note**: Removing the 4 high-risk families (`baseline_no_high_risk`, AUC "
+                f"{nh_auc:.3f}) changes AUC by `{nh_auc - all_auc:+.3f}` vs `baseline_all_18` "
+                f"({all_auc:.3f})."
+            )
+    if bl_lodo_path.exists():
+        bl_lodo = pd.read_parquet(bl_lodo_path)
+        lines.extend(
+            [
+                "",
+                "### Baseline Ablations LODO (Indicative: 4 blocks per district)",
+                "",
+                "| Transfer | Baseline Variant | AUC [Indicative Block CI] | Cap@10% | Cap@20% |",
+                "|---|---|---:|---:|---:|",
+            ]
+        )
+        for _, r in bl_lodo.iterrows():
+            lines.append(
+                f"| {r['transfer']} | `{r['model']}` | {r['auc']:.3f} "
+                f"[{r['block_auc_ci_low']:.3f}, {r['block_auc_ci_high']:.3f}] | "
+                f"{r['capture_10'] * 100:.1f}% | {r['capture_20'] * 100:.1f}% |"
+            )
+
+    # 11. LR Standardized Coefficients Across Districts
+    dcoef_path = art_dir / "lr_district_coefficients.parquet"
+    if dcoef_path.exists():
+        dc_df = pd.read_parquet(dcoef_path)
+        n_flips = int(dc_df["sign_flip_tc_vs_mt_isa"].sum())
+        lines.extend(
+            [
+                "",
+                "## 11. LR Standardized Coefficients by District (`no_high_risk`)",
+                "",
+                f"Comparing standardized logistic-regression weights fitted on Tennant Creek "
+                f"only, Cloncurry-Mount Isa only, and all data (**{n_flips}** of "
+                f"{len(dc_df)} families flip sign between districts):",
+                "",
+                "| Family | Component | Coef (TC) | Coef (Mt Isa) | Coef (All) | Sign Flip? |",
+                "|---|---|---:|---:|---:|---|",
+            ]
+        )
+        for _, r in dc_df.iterrows():
+            flip = "YES" if r["sign_flip_tc_vs_mt_isa"] else "no"
+            lines.append(
+                f"| `{r['family']}` | {r['component']} | {r['coef_tc']:+.3f} | "
+                f"{r['coef_mt_isa']:+.3f} | {r['coef_all']:+.3f} | {flip} |"
+            )
+
+    # 12. Plain-language scope paragraph
     lines.extend(
         [
             "",
-            "## 10. What 25 Positives in 2 Districts Can and Cannot Support",
+            "## 12. What 25 Positives in 2 Districts Can and Cannot Support",
             "",
             "With only 25 positive grid cells concentrated in 8 spatial blocks across two "
             "mineralised districts (Tennant Creek and Cloncurry-Mount Isa), this prototype can "
