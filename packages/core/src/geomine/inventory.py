@@ -15,13 +15,14 @@ from geomine.config import LayerEntry, load_config
 from geomine.io.download import find_all_gdb_paths
 from geomine.io.gdb import LayerMetadata, inspect_all_gdb_layers, inspect_zip_shapefiles
 
-# Layers whose buffers, thresholds, or cutoffs were subjectively chosen or calibrated
-# by the GA assessment team (see Metadata Statement180920.docx Lineage).
+# Layers whose buffers, thresholds, cutoffs, or ironstone/alteration mapping
+# may reflect expert calibration or known deposit distributions.
 _SUBJECTIVE_TUNED_LAYERS = frozenset(
     {
         "s2",
         "s3a",
         "s3b",
+        "s4",
         "s5",
         "d1a",
         "d1b",
@@ -33,6 +34,7 @@ _SUBJECTIVE_TUNED_LAYERS = frozenset(
         "p1",
         "p2a",
         "p2b",
+        "t1a",
         "t1b1",
         "t1b2",
         "t1b3",
@@ -42,6 +44,7 @@ _SUBJECTIVE_TUNED_LAYERS = frozenset(
         "t1c3",
         "t1c4",
         "t2",
+        "t3",
     }
 )
 
@@ -123,10 +126,10 @@ def propose_layer_role(
         return LayerEntry(
             role="grid_template",
             source_gdb=source_gdb,
-            family="template",
+            family="footprint_mask",
             leakage_risk="low",
             confidence="high",
-            reason="Constant=1 template raster in IOCG_Input_Data.gdb; do not use as feature.",
+            reason="Constant=1 footprint_mask / grid_template in IOCG_Input_Data.gdb.",
             notes=f"Extent={layer.extent}, res={layer.resolution}, crs={layer.crs}",
         )
 
@@ -217,18 +220,22 @@ def _format_inventory_md(
     proposed_roles: dict[str, LayerEntry],
 ) -> str:
     rasters = [lyr for lyr in layers if lyr.kind == "raster"]
+    n_in = sum(1 for lyr in rasters if lyr.source_gdb == "IOCG_Input_Data.gdb")
+    n_ga = sum(1 for lyr in rasters if lyr.source_gdb == "IOCG_Prospectivity.gdb")
     vectors = [lyr for lyr in layers if lyr.kind == "vector"]
     lines = [
         "# GeoMine Data Inventory",
         "",
-        f"Discovered **{len(rasters)} rasters** and **{len(vectors)} vector layers**.",
+        f"Discovered **{len(rasters)} rasters** ({n_in} inputs + {n_ga} GA outputs), "
+        f"**{len(vectors)} vector shapefile** (from `IOCG_Prospectivity.zip`), "
+        f"and **{len(errors)} expected OGR listing notes**.",
         "",
         "## 1. Zero-Value vs Nodata Interpretation",
         "",
         "- In `IOCG_Input_Data.gdb`, all 32 rasters have `nodata=None` (`% nodata = 0.0%`).",
         "- **`0` means 'no evidence / criterion absent'** (outside a fault buffer or rock unit),",
-        "  NOT missing data. `Blank_raster` is `1` everywhere across the rectangular grid.",
-        "- In `IOCG_Prospectivity.gdb`, `nodata ≈ 3.4e38` (`% nodata = 0.0%` inside extent).",
+        "  NOT missing data. `Blank_raster` (`int8`, `1` everywhere) is the footprint mask.",
+        "- In `IOCG_Prospectivity.gdb`, `nodata ≈ 3.4e38` (must be masked before any aggregation).",
         "",
         "## 2. Vector Layers",
         "",
@@ -251,21 +258,23 @@ def _format_inventory_md(
     lines.extend(
         [
             "",
-            "## 3. Raster Layers & Statistics",
+            "## 3. Raster Layers & Statistics (windowed read)",
             "",
-            "| GDB | Layer | Family | Role | Comp | Leakage | Dtype | Range | %Zero | Uniq |",
-            "|---|---|---|---|---|---|---|---|---|---|",
+            "| GDB | Layer | Family | Role | Dtype | Nodata | Min | Max | %0 | Uniq | Top-5 (%) |",
+            "|---|---|---|---|---|---|---|---|---|---|---|",
         ]
     )
     for lyr in rasters:
         role = proposed_roles.get(lyr.name)
-        rng = f"[{lyr.value_range[0]:.3g}, {lyr.value_range[1]:.3g}]" if lyr.value_range else "-"
+        vmin = f"{lyr.value_range[0]:.3g}" if lyr.value_range else "-"
+        vmax = f"{lyr.value_range[1]:.3g}" if lyr.value_range else "-"
         pct0 = f"{lyr.pct_zero:.1f}%" if lyr.pct_zero is not None else "-"
+        nd_str = f"{lyr.nodata:.2e}" if isinstance(lyr.nodata, float) else str(lyr.nodata)
+        top5 = ", ".join(f"{v}({p}%)" for v, p in (lyr.top5_values or [])) or "-"
         lines.append(
             f"| `{lyr.source_gdb}` | `{lyr.name}` | `{role.family if role else '-'}` | "
-            f"`{role.role if role else '-'}` | {role.component or '-' if role else '-'} | "
-            f"{role.leakage_risk if role else '-'} | {lyr.dtype or '-'} | "
-            f"{rng} | {pct0} | {lyr.n_unique if lyr.n_unique is not None else '-'} |"
+            f"`{role.role if role else '-'}` | {lyr.dtype or '-'} | `{nd_str}` | "
+            f"{vmin} | {vmax} | {pct0} | {lyr.n_unique_capped or '-'} | {top5} |"
         )
 
     lines.extend(["", "## 4. Missing Criteria from `IOCG Assessment Criteria Table.xlsx`", ""])

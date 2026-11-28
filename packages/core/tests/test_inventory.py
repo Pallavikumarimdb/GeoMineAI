@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from geomine.checks import assert_layer_sources, assert_no_ga_baseline_columns
+from geomine.checks import (
+    assert_layer_sources,
+    assert_no_extreme_values,
+    assert_no_ga_baseline_columns,
+)
 from geomine.config import LayerEntry, LayersConfig
 from geomine.inventory import infer_family, propose_layer_role
 from geomine.io.gdb import LayerMetadata
@@ -96,3 +100,14 @@ def test_assert_no_ga_baseline_columns() -> None:
     assert_no_ga_baseline_columns(["P1_pathway", "T1b_deposition"], cfg)
     with pytest.raises(ValueError, match="Leakage violation"):
         assert_no_ga_baseline_columns(["iocg_final_score"], cfg)
+
+
+def test_assert_no_extreme_values() -> None:
+    import pandas as pd
+
+    ok_df = pd.DataFrame({"cell_id": ["c_0_0"], "val": [0.5]})
+    assert_no_extreme_values(ok_df)
+
+    bad_df = pd.DataFrame({"cell_id": ["c_0_0"], "val": [3.4e38]})
+    with pytest.raises(ValueError, match="Unmasked extreme value"):
+        assert_no_extreme_values(bad_df)

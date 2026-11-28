@@ -49,3 +49,15 @@ def assert_grid_alignment(df: pd.DataFrame, grid_cell_ids: pd.Series) -> None:
         raise ValueError("Duplicate cell_id values detected.")
     if not df["cell_id"].isin(set(grid_cell_ids)).all():
         raise ValueError("Found cell_id values not present in canonical grid.")
+
+
+def assert_no_extreme_values(df: pd.DataFrame, threshold: float = 1e30) -> None:
+    """Fail if any numeric column contains unmasked sentinel/nodata values > threshold."""
+    num_df = df.select_dtypes(include="number")
+    for col in num_df.columns:
+        vals = num_df[col].dropna()
+        if not vals.empty and (vals.abs() > threshold).any():
+            max_abs = float(vals.abs().max())
+            raise ValueError(
+                f"Unmasked extreme value in '{col}': |x|={max_abs:.3e} > {threshold:.1e}"
+            )

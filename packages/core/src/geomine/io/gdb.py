@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import zipfile
+from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ import geopandas as gpd
 import numpy as np
 import pyogrio
 import rasterio
+from rasterio.windows import Window
 
 
 @dataclass
@@ -30,7 +32,8 @@ class LayerMetadata:
     value_range: list[float] | None = None
     pct_nodata: float | None = None
     pct_zero: float | None = None
-    n_unique: int | None = None
+    n_unique_capped: str | None = None  # e.g. "2" or ">50"
+    top5_values: list[list[Any]] | None = None  # [[value, pct], ...]
     fields: dict[str, str] | None = None
     nodata: float | int | str | None = None
     status: str = "ok"
@@ -49,6 +52,76 @@ def list_gdb_raster_subdatasets(gdb_path: Path) -> list[str]:
         return []
 
 
+def _compute_raster_stats_windowed(
+    src: rasterio.DatasetReader,
+    strip_rows: int = 1024,
+    unique_cap: int = 50,
+) -> dict[str, Any]:
+    """Compute raster stats strip-by-strip to keep peak memory low (~40 MB)."""
+    nd = src.nodata
+    total = src.height * src.width
+    nd_count = 0
+    zero_count = 0
+    valid_count = 0
+    vmin: float | None = None
+    vmax: float | None = None
+    val_counts: Counter[float] = Counter()
+    capped = False
+
+    for row_off in range(0, src.height, strip_rows):
+        h = min(strip_rows, src.height - row_off)
+        arr = src.read(1, window=Window(0, row_off, src.width, h))
+        if nd is not None and not (isinstance(nd, float) and np.isnan(nd)):
+            nd_mask = arr == nd
+        elif np.issubdtype(arr.dtype, np.floating):
+            nd_mask = np.isnan(arr)
+        else:
+            nd_mask = np.zeros(arr.shape, dtype=bool)
+
+        nd_count += int(nd_mask.sum())
+        valid = arr[~nd_mask]
+        if valid.size == 0:
+            continue
+
+        valid_count += int(valid.size)
+        zero_count += int((valid == 0).sum())
+        smin = float(valid.min())
+        smax = float(valid.max())
+        vmin = smin if vmin is None else min(vmin, smin)
+        vmax = smax if vmax is None else max(vmax, smax)
+
+        if not capped:
+            uniq, cnts = np.unique(valid, return_counts=True)
+            if len(uniq) > unique_cap or len(val_counts) + len(uniq) > 500:
+                capped = True
+                # Keep top 10 from this strip for approximate top-5
+                order = np.argsort(-cnts)[:10]
+                for idx in order:
+                    val_counts[round(float(uniq[idx]), 6)] += int(cnts[idx])
+            else:
+                for u, c in zip(uniq, cnts, strict=False):
+                    val_counts[round(float(u), 6)] += int(c)
+
+    pct_nd = round(100.0 * nd_count / total, 2) if total else 0.0
+    pct_zero = round(100.0 * zero_count / valid_count, 2) if valid_count else 0.0
+    n_unique_capped = (
+        f">{unique_cap}" if (capped or len(val_counts) > unique_cap) else str(len(val_counts))
+    )
+    top5 = (
+        [[val, round(100.0 * cnt / valid_count, 2)] for val, cnt in val_counts.most_common(5)]
+        if valid_count
+        else []
+    )
+
+    return {
+        "value_range": [vmin, vmax] if vmin is not None and vmax is not None else None,
+        "pct_nodata": pct_nd,
+        "pct_zero": pct_zero,
+        "n_unique_capped": n_unique_capped,
+        "top5_values": top5,
+    }
+
+
 def inspect_raster_subdataset(
     subdataset: str,
     source_gdb: str = "",
@@ -63,34 +136,7 @@ def inspect_raster_subdataset(
             crs_str = src.crs.to_string() if src.crs else None
             dtype = str(src.dtypes[0]) if src.dtypes else None
             nd = src.nodata
-
-            value_range: list[float] | None = None
-            pct_nodata: float | None = None
-            pct_zero: float | None = None
-            n_unique: int | None = None
-
-            if compute_stats:
-                arr = src.read(1)
-                total = arr.size
-                if nd is not None and not (isinstance(nd, float) and np.isnan(nd)):
-                    nd_mask = arr == nd
-                elif np.issubdtype(arr.dtype, np.floating):
-                    nd_mask = np.isnan(arr)
-                else:
-                    nd_mask = np.zeros(arr.shape, dtype=bool)
-                valid = arr[~nd_mask]
-                pct_nodata = round(100.0 * float(nd_mask.sum()) / total, 2)
-                if valid.size > 0:
-                    vmin = float(valid.min())
-                    vmax = float(valid.max())
-                    value_range = [vmin, vmax]
-                    pct_zero = round(100.0 * float((valid == 0).sum()) / valid.size, 2)
-                    if np.issubdtype(valid.dtype, np.integer) and vmin >= 0 and vmax <= 10000:
-                        n_unique = int((np.bincount(valid) > 0).sum())
-                    else:
-                        n_unique = int(np.unique(valid).size)
-                else:
-                    n_unique = 0
+            stats = _compute_raster_stats_windowed(src) if compute_stats else {}
 
             return LayerMetadata(
                 name=name,
@@ -106,10 +152,11 @@ def inspect_raster_subdataset(
                 resolution=[float(res[0]), float(res[1])],
                 shape=[int(src.height), int(src.width)],
                 dtype=dtype,
-                value_range=value_range,
-                pct_nodata=pct_nodata,
-                pct_zero=pct_zero,
-                n_unique=n_unique,
+                value_range=stats.get("value_range"),
+                pct_nodata=stats.get("pct_nodata"),
+                pct_zero=stats.get("pct_zero"),
+                n_unique_capped=stats.get("n_unique_capped"),
+                top5_values=stats.get("top5_values"),
                 fields={"band_1": dtype} if dtype else None,
                 nodata=nd,
                 status="ok",
@@ -208,7 +255,7 @@ def inspect_all_gdb_layers(
 ) -> tuple[list[LayerMetadata], dict[str, str]]:
     """Inspect every vector, table, and raster layer in `gdb_path`.
 
-    Returns `(layers, errors)` where `errors` maps failed driver calls to messages.
+    Returns `(layers, errors)` where `errors` maps expected/failed driver notes.
     """
     layers: list[LayerMetadata] = []
     errors: dict[str, str] = {}
@@ -222,10 +269,12 @@ def inspect_all_gdb_layers(
             layers.append(meta)
             seen_names.add(str(name))
     except Exception as exc:
-        errors[f"{gdb_path.name}::pyogrio.list_layers"] = (
-            f"OGR vector listing failed ({exc}). "
-            "Note: IOCG_Input_Data.gdb contains only rasters; IOCG_Prospectivity.gdb's "
-            "TISA_Investigation_Area uses .cdf compression (read via IOCG_Prospectivity.zip)."
+        errors[f"{gdb_path.name}::OGR_vector_listing"] = (
+            f"Expected OGR vector listing error ({exc}). "
+            "IOCG_Input_Data.gdb is raster-only (32 ESRI rasters, confirmed by "
+            "Metadata Statement180920.docx and IOCG_Input_Data.zip); IOCG_Prospectivity.gdb's "
+            "only vector layer (TISA_Investigation_Area) uses .cdf compression and is read "
+            "from IOCG_Prospectivity.zip."
         )
 
     # 2. Raster layers via rasterio OpenFileGDB subdatasets

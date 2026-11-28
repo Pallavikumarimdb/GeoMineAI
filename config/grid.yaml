@@ -1,10 +1,10 @@
-# Study area bounding box in GDA94 geographic degrees (EPSG:4283)
+# Study area bounding box = GA input raster footprint in GDA94 degrees (EPSG:4283)
 # Tennant Creek to Mount Isa, northern Australia
 study_area:
-  lon_min: 130.25
-  lon_max: 142.12
-  lat_min: -22.55
-  lat_max: -13.11
+  lon_min: 132.794677734
+  lon_max: 141.514677734
+  lat_min: -21.69048584
+  lat_max: -14.18548584
 
 # Target metric equal-area CRS: GDA94 / Australian Albers
 crs_metric: "EPSG:3577"
