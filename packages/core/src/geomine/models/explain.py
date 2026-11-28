@@ -1,15 +1,20 @@
-"""Model explanation and run-metadata utilities (Phase 6).
+"""Model explanation and run-metadata utilities (Phase 6 + Gate 3 per-cell explanations).
 
-Provides:
-  - ``compute_lr_coefficients``: standardized logistic-regression weights and
-    odds ratios per family for each ablation.
-  - ``write_meta_json``: writes ``<artifacts_dir>/meta.json`` for the future
-    FastAPI server (``apps/api``) and UI.
+Writes:
+  - ``lr_coefficients.parquet``: standardized LR weights & odds ratios per ablation
+  - ``explain_baseline.parquet``: per-cell baseline score, percentile, 4 component
+    scores, log-contributions (summing to ln(score/100)), top-3 drivers, coverage
+    flag + confidence, and post-hoc GA comparison scores.
+  - ``explain_logreg.parquet``: per-cell LR score, logit, intercept, percentile,
+    4 component scores, per-family contributions (summing + intercept to logit),
+    top-3 drivers, coverage flag + confidence, and post-hoc GA comparison scores.
+  - ``meta.json``: machine-readable run summary for the future FastAPI server.
 """
 
 from __future__ import annotations
 
 import json
+import warnings
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -18,8 +23,56 @@ import numpy as np
 import pandas as pd
 
 from geomine.config import GeoMineConfig, load_config
-from geomine.features.registry import FAMILY_BY_NAME, FAMILY_REGISTRY
+from geomine.features.registry import COMPONENT_FAMILIES, FAMILY_BY_NAME, FAMILY_REGISTRY
+from geomine.models.baseline import compute_baseline_scores
 from geomine.models.logreg import ABLATIONS, _ablation_columns, _make_pipeline
+
+FAMILY_LABELS: dict[str, str] = {
+    "S1": "Evaporite-bearing rocks",
+    "S2": "I/A-type felsic rocks",
+    "S3": "Mafic-ultramafic rocks",
+    "S4": "Fe-oxide-rich metasediments",
+    "S5": "Na / Na-Ca alteration",
+    "S6": "Metasomatised mantle",
+    "D1": "Felsic heat engines",
+    "D2": "Mafic heat engines",
+    "D3": "Deep mafic crust/underplate",
+    "P1": "Mapped faults (2.5 km)",
+    "P2": "Crustal domain boundaries",
+    "P3": "Lithospheric block boundaries",
+    "P4": "High-conductivity pathways",
+    "T1a": "Pre/syn-IOCG iron-oxide rocks",
+    "T1b": "Magnetite-rich bodies",
+    "T1c": "Hematite-rich bodies",
+    "T2": "Magnetite-hematite overlap",
+    "T3": "Potassic alteration",
+}
+
+
+def _confidence_from_coverage(cov_row: pd.Series) -> str:
+    n_bases = (
+        int(cov_row["has_geology"]) + int(cov_row["has_geophysics"]) + int(cov_row["has_crustal"])
+    )
+    if n_bases >= 3:
+        return "high"
+    if n_bases == 2:
+        return "medium"
+    return "low"
+
+
+def _load_ga_posthoc(art_dir: Path, cell_ids: pd.Series) -> pd.DataFrame:
+    """Load GA baseline scores strictly for post-hoc comparison columns."""
+    ga_path = art_dir / "ga_baseline.parquet"
+    out = pd.DataFrame({"cell_id": cell_ids})
+    if not ga_path.exists():
+        out["ga_comprehensive_score"] = np.nan
+        out["ga_consistent_score"] = np.nan
+        return out
+    ga = pd.read_parquet(ga_path)
+    cols = {"cell_id": ga["cell_id"]}
+    cols["ga_comprehensive_score"] = ga["IOCG_Final"] if "IOCG_Final" in ga.columns else np.nan
+    cols["ga_consistent_score"] = ga["IOCG_C"] if "IOCG_C" in ga.columns else np.nan
+    return out.merge(pd.DataFrame(cols), on="cell_id", how="left")
 
 
 def compute_lr_coefficients(
@@ -59,6 +112,154 @@ def compute_lr_coefficients(
                 }
             )
     return pd.DataFrame(rows)
+
+
+def build_explain_baseline(
+    cfg: GeoMineConfig,
+    features_df: pd.DataFrame,
+    coverage_df: pd.DataFrame,
+    grid_df: pd.DataFrame,
+    ga_posthoc_df: pd.DataFrame,
+) -> pd.DataFrame:
+    """Build per-cell explanations for the transparent geometric-mean baseline.
+
+    Guarantee: sum(ln_contrib_<comp>) == ln(score / 100.0) within 1e-9.
+    """
+    valid_mask = grid_df["in_study_area"].to_numpy()
+    vf = features_df[valid_mask].reset_index(drop=True)
+    vc = vf[["cell_id"]].merge(coverage_df, on="cell_id", how="left")
+    vga = vf[["cell_id"]].merge(ga_posthoc_df, on="cell_id", how="left")
+
+    weights = {k: v for k, v in cfg.baseline_weights.weights.items()}
+    eps = cfg.baseline_weights.eps
+
+    scores = compute_baseline_scores(vf, COMPONENT_FAMILIES, weights, eps=eps).to_numpy()
+    percentiles = pd.Series(scores).rank(method="average", pct=True).to_numpy() * 100.0
+
+    out: dict[str, Any] = {
+        "cell_id": vf["cell_id"].to_numpy(),
+        "score": scores,
+        "percentile": percentiles,
+    }
+
+    comp_ln_contribs: dict[str, np.ndarray] = {}
+    for comp, fam_list in COMPONENT_FAMILIES.items():
+        present = [f for f in fam_list if f in vf.columns]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=RuntimeWarning)
+            comp_mean = np.nanmean(vf[present].to_numpy(dtype=np.float64), axis=1)
+        comp_mean = np.where(np.isnan(comp_mean), 0.0, comp_mean)
+        floored = np.maximum(comp_mean, eps)
+        out[f"comp_{comp}"] = floored
+        ln_c = weights[comp] * np.log(floored)
+        out[f"ln_contrib_{comp}"] = ln_c
+        comp_ln_contribs[comp] = ln_c
+
+    # Per-family raw values
+    all_fams = [s.family for s in FAMILY_REGISTRY if s.family in vf.columns]
+    for fam in all_fams:
+        out[f"fam_{fam}"] = vf[fam].to_numpy(dtype=np.float64)
+
+    # Top-3 active drivers by raw family coverage fraction
+    fam_matrix = vf[all_fams].fillna(0.0).to_numpy(dtype=np.float64)
+    top3_list: list[str] = []
+    for i in range(len(vf)):
+        row_vals = fam_matrix[i]
+        top_idx = np.argsort(row_vals)[::-1][:3]
+        drivers = [
+            f"{all_fams[j]} ({FAMILY_LABELS.get(all_fams[j], all_fams[j])}, {row_vals[j]:.2f})"
+            for j in top_idx
+            if row_vals[j] > 0
+        ]
+        top3_list.append(
+            "; ".join(drivers) if drivers else "No active geological/geophysical features"
+        )
+
+    out["top_3_drivers"] = top3_list
+    out["coverage_flag"] = vc["coverage_flag"].to_numpy()
+    out["confidence"] = [_confidence_from_coverage(vc.iloc[i]) for i in range(len(vc))]
+    out["ga_comprehensive_score"] = vga["ga_comprehensive_score"].to_numpy()
+    out["ga_consistent_score"] = vga["ga_consistent_score"].to_numpy()
+    return pd.DataFrame(out)
+
+
+def build_explain_logreg(
+    features_df: pd.DataFrame,
+    labels_df: pd.DataFrame,
+    coverage_df: pd.DataFrame,
+    grid_df: pd.DataFrame,
+    ga_posthoc_df: pd.DataFrame,
+    ablation: str = "no_high_risk",
+) -> pd.DataFrame:
+    """Build per-cell additive logit explanations for logistic regression.
+
+    Guarantee: sum(contrib_<family>) + intercept == logit and sigmoid(logit) == score
+    within 1e-9.
+    """
+    valid_mask = grid_df["in_study_area"].to_numpy()
+    vf = features_df[valid_mask].reset_index(drop=True)
+    vc = vf[["cell_id"]].merge(coverage_df, on="cell_id", how="left")
+    vga = vf[["cell_id"]].merge(ga_posthoc_df, on="cell_id", how="left")
+    vl = vf[["cell_id"]].merge(labels_df[["cell_id", "label"]], on="cell_id", how="left")
+    y = vl["label"].fillna(0).astype(int).to_numpy()
+
+    available_fams = [s.family for s in FAMILY_REGISTRY if s.family in vf.columns]
+    cols = _ablation_columns(ablation, available_fams)
+    X = vf[cols].to_numpy(dtype=np.float64)
+
+    pipe = _make_pipeline()
+    pipe.fit(X, y)
+
+    X_imp = pipe.named_steps["imputer"].transform(X)
+    X_std = pipe.named_steps["scaler"].transform(X_imp)
+    lr = pipe.named_steps["lr"]
+    coefs = lr.coef_[0]
+    intercept = float(lr.intercept_[0])
+
+    # Additive logit contributions per family
+    contribs = X_std * coefs[None, :]  # (n_cells, n_features)
+    logits = contribs.sum(axis=1) + intercept
+    scores = 1.0 / (1.0 + np.exp(-logits))
+    percentiles = pd.Series(scores).rank(method="average", pct=True).to_numpy() * 100.0
+
+    out: dict[str, Any] = {
+        "cell_id": vf["cell_id"].to_numpy(),
+        "ablation": np.full(len(vf), ablation),
+        "score": scores,
+        "logit": logits,
+        "intercept": np.full(len(vf), intercept),
+        "percentile": percentiles,
+    }
+
+    # 4 component scores (raw mean of component families for consistent API shape)
+    for comp, fam_list in COMPONENT_FAMILIES.items():
+        present = [f for f in fam_list if f in vf.columns]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=RuntimeWarning)
+            comp_mean = np.nanmean(vf[present].to_numpy(dtype=np.float64), axis=1)
+        out[f"comp_{comp}"] = np.where(np.isnan(comp_mean), 0.0, comp_mean)
+
+    for j, fam in enumerate(cols):
+        out[f"contrib_{fam}"] = contribs[:, j]
+
+    # Top-3 positive logit drivers per cell
+    top3_list: list[str] = []
+    for i in range(len(vf)):
+        row_c = contribs[i]
+        top_idx = np.argsort(row_c)[::-1][:3]
+        drivers = [
+            f"{cols[j]} ({FAMILY_LABELS.get(cols[j], cols[j])}, {row_c[j]:+.2f})"
+            for j in top_idx
+            if row_c[j] > 0
+        ]
+        top3_list.append("; ".join(drivers) if drivers else "No positive logit drivers")
+
+    out["top_3_drivers"] = top3_list
+    out["coverage_flag"] = vc["coverage_flag"].to_numpy()
+    out["confidence"] = [_confidence_from_coverage(vc.iloc[i]) for i in range(len(vc))]
+    out["ga_comprehensive_score"] = vga["ga_comprehensive_score"].to_numpy()
+    out["ga_consistent_score"] = vga["ga_consistent_score"].to_numpy()
+    return pd.DataFrame(out)
 
 
 def write_meta_json(
@@ -109,7 +310,7 @@ def write_meta_json(
 
 
 def run_explain(profile: str | None = None) -> tuple[Path, Path]:
-    """Generate `lr_coefficients.parquet` and `meta.json` in `<artifacts_dir>`."""
+    """Generate LR coefficients, per-cell explanation parquets, and meta.json."""
     cfg = load_config(profile=profile)
     assert cfg.paths.artifacts_dir is not None
     art_dir = cfg.paths.artifacts_dir
@@ -117,11 +318,24 @@ def run_explain(profile: str | None = None) -> tuple[Path, Path]:
     features_df = pd.read_parquet(art_dir / "features.parquet")
     labels_df = pd.read_parquet(art_dir / "labels.parquet")
     grid_df = pd.read_parquet(art_dir / "grid.parquet")
+    coverage_df = pd.read_parquet(art_dir / "coverage.parquet")
+    ga_posthoc_df = _load_ga_posthoc(art_dir, grid_df["cell_id"])
 
     coef_df = compute_lr_coefficients(features_df, labels_df, grid_df)
     coef_path = art_dir / "lr_coefficients.parquet"
     coef_df.to_parquet(coef_path, index=False)
 
+    exp_bl = build_explain_baseline(cfg, features_df, coverage_df, grid_df, ga_posthoc_df)
+    exp_bl.to_parquet(art_dir / "explain_baseline.parquet", index=False)
+
+    exp_lr = build_explain_logreg(
+        features_df, labels_df, coverage_df, grid_df, ga_posthoc_df, ablation="no_high_risk"
+    )
+    exp_lr.to_parquet(art_dir / "explain_logreg.parquet", index=False)
+
     meta_path = write_meta_json(cfg, art_dir)
-    print(f"[explain] Wrote {coef_path} and {meta_path}")
+    print(
+        f"[explain] Wrote {coef_path}, explain_baseline.parquet, "
+        f"explain_logreg.parquet, and {meta_path}"
+    )
     return coef_path, meta_path

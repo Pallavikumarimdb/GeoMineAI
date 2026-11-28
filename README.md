@@ -13,47 +13,55 @@ flowchart LR
     G --> L["labels (IOCG deposits)"]
     G --> F["features (18 families) + ga_baseline (isolated)"]
     F --> B["baseline (geometric mean, eps=0.05)"]
-    F --> T["train (spatial block CV, 3 ablations)"]
+    F --> T["train (3-repeat spatial block CV, 3 ablations)"]
     L --> T
-    B --> E[evaluate]
+    B --> E["evaluate (pooled CIs + validation.md)"]
     T --> E
-    E --> X["explain (coefficients + meta.json)"]
+    E --> X["explain (per-cell parquets + meta.json)"]
 ```
 
 ## Hard Rules & Leakage Guards
 
 1. **GA maps are comparison-only**: `IOCG_Final*` and `IOCG_C*` from `IOCG_Prospectivity.gdb` are stored separately in `ga_baseline.parquet` and never joined into `features.parquet` (enforced by `assert_no_ga_baseline_columns` and `assert_layer_sources`).
 2. **No deposit-derived features**: Deposit locations are used only for labels. High-risk geological mapping layers (`S4`, `S5`, `T1a`, `T3`) are evaluated in dedicated ablations.
-3. **Spatial block CV only**: 5-fold stratified `100 km` block cross-validation (`spatial_block_cv_splits`). All imputers and scalers are fitted on training folds only.
+3. **Spatial block CV only**: 3 repeats of 5-fold stratified `100 km` block cross-validation (`spatial_block_cv_splits`). Stratifying blocks by positive count uses deposit labels for fold assignment only (never for features, scaling, imputation, or fitting). All imputers and scalers are fitted on training folds only.
 4. **Explicit nodata handling**: Input `0` means "no evidence" (not missing); GA float nodata (`3.4e38`) is masked before aggregation and guarded by `assert_no_extreme_values`.
 
-## Results (`final` 2 km profile: 192,573 valid cells, 25 positive cells)
+## Validation Results (`final` 2 km profile: 192,573 valid cells, n = 25 positive cells)
 
-Mean ± std across 5 held-out `100 km` spatial block folds:
+Pooled within-fold percentile ranks across 5 `100 km` spatial blocks (Repeat 0 point estimates with `2000`-resample deposit-bootstrap 95% CIs; tie-aware fractional counting at cut-offs):
 
-| Model | Spatial CV AUC | Capture@5% | Capture@10% | Capture@20% |
+| Model | Pooled AUC [95% CI] | Capture@5% [95% CI] | Capture@10% [95% CI] | Capture@20% [95% CI] |
 |---|---:|---:|---:|---:|
-| `no_high_risk` (LR, 14 families) | **0.901 ± 0.086** | 48.7% | 56.7% | **90.0%** |
-| `baseline` (equal-weight geometric mean) | 0.888 ± 0.048 | 36.0% | **61.3%** | 88.0% |
-| `ga_comprehensive` (`IOCG_Final`) | 0.864 ± 0.063 | 34.0% | 36.0% | 81.3% |
-| `all_families` (LR, 18 families) | 0.777 ± 0.382 | **52.7%** | 56.7% | 78.0% |
-| `ga_consistent` (`IOCG_C`) | 0.750 ± 0.227 | 40.0% | 40.0% | 44.0% |
-| `low_risk_only` (LR, 5 families) | 0.726 ± 0.065 | 4.0% | 4.0% | 8.0% |
+| `no_high_risk` (LR, 14 families) | 0.933 [0.905, 0.957] | 52.0% [32.0, 72.0] | 68.0% [52.0, 84.0] | 96.0% [88.0, 100.0] |
+| `baseline` (equal-weight geometric mean) | 0.898 [0.822, 0.957] | 52.0% [32.0, 72.0] | 80.0% [64.0, 96.0] | 84.0% [68.0, 96.0] |
+| `all_families` (LR, 18 families) | 0.894 [0.795, 0.969] | 64.0% [44.0, 84.0] | 76.0% [60.0, 92.0] | 88.0% [75.9, 100.0] |
+| `ga_comprehensive` (`IOCG_Final`) | 0.875 [0.798, 0.935] | 40.0% [24.0, 60.0] | 60.0% [40.0, 80.0] | 80.0% [64.0, 96.0] |
+| `ga_consistent` (`IOCG_C`) | 0.779 [0.705, 0.843] | 32.0% [16.0, 48.1] | 36.0% [16.0, 56.0] | 36.0% [16.0, 56.0] |
+| `low_risk_only` (LR, 5 families) | 0.749 [0.717, 0.782] | 0.0% [0.0, 0.0] | 4.0% [0.0, 12.0] | 44.0% [24.0, 64.0] |
 
-> **Key takeaway**: Removing the 4 high-leakage-risk alteration/ironstone layers (`S4`, `S5`, `T1a`, `T3`) prevents Fold 4 overfitting (where `all_families` drops to AUC 0.097) and yields the strongest generalisation (AUC `0.901`, Capture@20% `90.0%`), while the zero-tuning geometric-mean `baseline` (`0.888 ± 0.048`) outperforms both GA maps with the lowest variance.
+- **CI overlap**: With `n = 25` deposits, all top models' 95% AUC CIs overlap (`no_high_risk` `[0.905, 0.957]` vs `baseline` `[0.822, 0.957]`, `all_families` `[0.795, 0.969]`, and `ga_comprehensive` `[0.798, 0.935]`), so **no winner is declared**.
+- **Disclosures**:
+  - `no_high_risk` was selected as the primary LR ablation *after* observing spatial CV results (specifically Fold 4 overfitting on `all_families`).
+  - GA's `IOCG_C` shares direct input layers (`D3`, `S6`) with our features.
+  - Equal baseline weights (`0.25` each) were set in [baseline_weights.yaml](config/baseline_weights.yaml) before any evaluation (initial scaffold commit `d022ea8`).
 
-## Quickstart
+See [docs/validation.md](docs/validation.md) for repeat-to-repeat variation, tie-plateau diagnostics, the invalid random-split CV contrast, per-fold reliability flags, and failure analysis, and [success_rate_curves.png](docs/figures/success_rate_curves.png) for the pooled success-rate curves.
+
+## Quickstart & Runtime
 
 ```bash
 make setup
 make test
 
 # Run fast 5 km dev profile
-uv run geomine all --profile dev
+make all-dev
 
 # Run 2 km final profile
-uv run geomine all --profile final
+make all
 ```
+
+- **Measured `make all` (`final`, 2 km) runtime**: `73.5s` (with cached GDB raster extraction; cold `features` extraction of all 42 rasters takes ~6 minutes).
 
 ## Documentation
 
@@ -61,4 +69,5 @@ uv run geomine all --profile final
 - [Data Inventory](docs/inventory.md)
 - [Deposit Labels](docs/labels.md)
 - [Feature Summary](docs/features.md)
+- [Validation Report](docs/validation.md)
 - [Artifacts Contract](docs/artifacts.md)

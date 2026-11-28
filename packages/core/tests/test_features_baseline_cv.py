@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import pytest
+from geomine.config import load_config
 from geomine.features.extract import _aggregate_tiers
 from geomine.features.registry import (
     COMPONENT_FAMILIES,
@@ -14,7 +15,11 @@ from geomine.features.registry import (
     LOW_RISK_FAMILIES,
 )
 from geomine.models.baseline import compute_baseline_scores, decompose_contributions
-from geomine.models.explain import compute_lr_coefficients
+from geomine.models.explain import (
+    build_explain_baseline,
+    build_explain_logreg,
+    compute_lr_coefficients,
+)
 from geomine.models.logreg import _ablation_columns
 from geomine.validation.metrics import capture_at_k, evaluate_fold
 from geomine.validation.spatial_cv import get_fold_assignments, spatial_block_cv_splits
@@ -135,3 +140,75 @@ def test_compute_lr_coefficients_returns_all_ablations() -> None:
     assert set(coef_df["ablation"].unique()) == {"all_families", "no_high_risk", "low_risk_only"}
     assert len(coef_df) == 18 + 14 + 5
     assert (coef_df["odds_ratio"] > 0).all()
+
+
+def test_capture_at_k_tie_handling() -> None:
+    y = np.array([1, 0, 0, 0, 1, 0, 0, 0, 0, 0])
+    # (a) Constant score -> capture ~= area fraction
+    const_scores = np.ones(10)
+    assert capture_at_k(y, const_scores, 20.0) == pytest.approx(0.20, abs=1e-9)
+    assert capture_at_k(y, const_scores, 50.0) == pytest.approx(0.50, abs=1e-9)
+    # (b) Perfect score -> 100%
+    perfect_scores = np.where(y == 1, 1.0, 0.0)
+    assert capture_at_k(y, perfect_scores, 20.0) == pytest.approx(1.0, abs=1e-9)
+    # (c) Reversed score -> 0%
+    reversed_scores = np.where(y == 1, 0.0, 1.0)
+    assert capture_at_k(y, reversed_scores, 20.0) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_per_cell_explanations_exact_additivity() -> None:
+    cfg = load_config(profile="dev")
+    rng = np.random.default_rng(7)
+    fams = [s.family for s in FAMILY_REGISTRY]
+    n = 30
+    data = {f: rng.uniform(0.0, 1.0, size=n) for f in fams}
+    data["cell_id"] = [f"c_0_{i}" for i in range(n)]
+    features_df = pd.DataFrame(data)
+    grid_df = pd.DataFrame(
+        {
+            "cell_id": data["cell_id"],
+            "block_id": [f"b_{i % 5}_0" for i in range(n)],
+            "in_study_area": [True] * n,
+        }
+    )
+    labels_df = pd.DataFrame(
+        {
+            "cell_id": data["cell_id"],
+            "label": [1 if i < 5 else 0 for i in range(n)],
+        }
+    )
+    coverage_df = pd.DataFrame(
+        {
+            "cell_id": data["cell_id"],
+            "has_geology": [True] * n,
+            "has_geophysics": [True] * n,
+            "has_crustal": [True] * n,
+            "coverage_flag": ["geology_mapping|geophysics|crustal_model"] * n,
+        }
+    )
+    ga_posthoc = pd.DataFrame(
+        {
+            "cell_id": data["cell_id"],
+            "ga_comprehensive_score": np.zeros(n),
+            "ga_consistent_score": np.zeros(n),
+        }
+    )
+
+    exp_bl = build_explain_baseline(cfg, features_df, coverage_df, grid_df, ga_posthoc)
+    ln_cols = [f"ln_contrib_{c}" for c in ("source", "energy", "pathway", "deposition")]
+    np.testing.assert_allclose(
+        exp_bl[ln_cols].sum(axis=1).to_numpy(),
+        np.log(exp_bl["score"].to_numpy() / 100.0),
+        atol=1e-9,
+    )
+
+    exp_lr = build_explain_logreg(
+        features_df, labels_df, coverage_df, grid_df, ga_posthoc, ablation="no_high_risk"
+    )
+    contrib_cols = [c for c in exp_lr.columns if c.startswith("contrib_")]
+    logit_reconstructed = (
+        exp_lr[contrib_cols].sum(axis=1).to_numpy() + exp_lr["intercept"].to_numpy()
+    )
+    np.testing.assert_allclose(logit_reconstructed, exp_lr["logit"].to_numpy(), atol=1e-9)
+    prob_reconstructed = 1.0 / (1.0 + np.exp(-logit_reconstructed))
+    np.testing.assert_allclose(prob_reconstructed, exp_lr["score"].to_numpy(), atol=1e-9)

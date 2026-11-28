@@ -28,8 +28,14 @@ The future FastAPI server (`apps/api`) should read these artifacts exclusively t
 | File | Purpose |
 |---|---|
 | `fold_assignments.parquet` | `cell_id`, `block_id`, `fold` (`0..4`), `label` for valid cells (stratified `100 km` spatial block CV) |
-| `cv_metrics.parquet` | Per-fold `auc`, `capture_5`, `capture_10`, `capture_20` for all models and GA baselines |
-| `cv_summary.parquet` | Mean ± std across the 5 spatial folds for each model |
+| `cv_metrics.parquet` | Per-fold `auc`, `capture_5`, `capture_10`, `capture_20`, and `reliable` flag (`<5` positives marked `"not reliable"`) across 3 repeats |
+| `cv_pooled.parquet` | Pooled within-fold-rank AUC and Capture@5/10/20% with 2000-resample deposit-bootstrap 95% CIs for all 3 repeats |
+| `cv_summary.parquet` | Repeat-0 pooled headline metrics + 95% CIs + min/max range across the 3 repeats |
+| `cv_random_contrast.parquet` | Random-split cell CV contrast (strictly labelled `NOT a valid headline metric`) |
+| `score_distribution.parquet` | Per-model unique score count and largest tie plateau size/percentage |
 | `lr_coefficients.parquet` | Standardized logistic regression coefficients and odds ratios per family and ablation |
+| `explain_baseline.parquet` | Per-cell baseline score, percentile, 4 component scores, additive `ln_contrib_*` (`sum == ln(score/100)`), `top_3_drivers`, `coverage_flag`, `confidence`, and post-hoc GA scores |
+| `explain_logreg.parquet` | Per-cell LR score, logit, intercept, percentile, 4 component scores, additive `contrib_*` (`sum + intercept == logit`), `top_3_drivers`, `coverage_flag`, `confidence`, and post-hoc GA scores |
+| `success_rate_curves.png` | Pooled 0–100% success-rate curves with 95% deposit-bootstrap bands (also in `docs/figures/`) |
 | `meta.json` | Machine-readable run summary: profile, CRS, config hash, cell/block/positive counts, CV summary, artifact list, and GA CC BY 4.0 attribution |
 | `inventory.json` | Full GDB & Excel inventory metadata (generated during `geomine inventory`) |

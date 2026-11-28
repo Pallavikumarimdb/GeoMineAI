@@ -1,4 +1,4 @@
-.PHONY: setup download inventory grid labels features baseline train evaluate pipeline test lint all
+.PHONY: setup download inventory grid labels features baseline train evaluate explain pipeline test lint all all-dev
 
 setup:
 	uv sync --all-packages
@@ -27,6 +27,9 @@ train:
 evaluate:
 	uv run geomine evaluate
 
+explain:
+	uv run geomine explain
+
 pipeline: grid labels features baseline
 
 test:
@@ -37,4 +40,7 @@ lint:
 	uv run ruff format --check packages/
 
 all:
-	uv run geomine all
+	uv run geomine all --profile final
+
+all-dev:
+	uv run geomine all --profile dev
