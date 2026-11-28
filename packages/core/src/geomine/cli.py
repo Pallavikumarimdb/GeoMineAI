@@ -56,52 +56,60 @@ def labels(
 @app.command()
 def features(
     force: bool = typer.Option(False, "--force", help="Rebuild features even if cached."),
+    profile: str | None = typer.Option(None, "--profile", help="Grid profile: dev or final."),
 ) -> None:
     """Extract mineral-system features and coverage flags onto the grid."""
-    typer.echo("Phase 3: `geomine features` not yet implemented.")
-    raise typer.Exit(code=1)
+    from geomine.features.extract import run_features
+
+    run_features(force=force, profile=profile)
 
 
 @app.command()
 def baseline(
     force: bool = typer.Option(False, "--force", help="Re-score baseline even if cached."),
+    profile: str | None = typer.Option(None, "--profile", help="Grid profile: dev or final."),
 ) -> None:
     """Run transparent weighted-geometric-mean baseline model."""
-    typer.echo("Phase 4: `geomine baseline` not yet implemented.")
-    raise typer.Exit(code=1)
+    from geomine.models.baseline import run_baseline
+
+    run_baseline(force=force, profile=profile)
 
 
 @app.command()
 def train(
     force: bool = typer.Option(False, "--force", help="Retrain model even if cached."),
+    profile: str | None = typer.Option(None, "--profile", help="Grid profile: dev or final."),
 ) -> None:
-    """Train logistic regression model with spatial block CV."""
-    typer.echo("Phase 5: `geomine train` not yet implemented.")
-    raise typer.Exit(code=1)
+    """Train logistic regression ablations with spatial block CV."""
+    from geomine.models.logreg import run_train
+
+    run_train(force=force, profile=profile)
 
 
 @app.command()
 def evaluate(
-    force: bool = typer.Option(False, "--force", help="Re-evaluate even if cached."),
+    profile: str | None = typer.Option(None, "--profile", help="Grid profile: dev or final."),
 ) -> None:
-    """Evaluate baseline, logistic regression, and GA map on held-out spatial folds."""
-    typer.echo("Phase 5: `geomine evaluate` not yet implemented.")
-    raise typer.Exit(code=1)
+    """Compare all models (baseline, LR ablations, GA maps) on full valid set."""
+    from geomine.validation.ga_compare import run_ga_compare
+
+    run_ga_compare(profile=profile)
 
 
 @app.command("all")
 def run_all(
     force: bool = typer.Option(False, "--force", help="Force recompute all steps."),
+    profile: str | None = typer.Option(None, "--profile", help="Grid profile: dev or final."),
 ) -> None:
     """Run the full end-to-end GeoMine pipeline."""
     download(force=force)
     inventory(force=force)
-    grid(force=force)
-    labels(force=force)
-    features(force=force)
-    baseline(force=force)
-    train(force=force)
-    evaluate(force=force)
+    grid(force=force, profile=profile)
+    labels(force=force, profile=profile)
+    features(force=force, profile=profile)
+    baseline(force=force, profile=profile)
+    train(force=force, profile=profile)
+    evaluate(profile=profile)
 
 
 if __name__ == "__main__":
