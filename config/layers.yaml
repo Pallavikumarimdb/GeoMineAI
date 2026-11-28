@@ -451,3 +451,22 @@ layers:
     confidence: high
     reason: Study area focus polygon (Minerals FutureX); reference boundary only.
     notes: Area 445,707 km2 (58.2% of Blank_raster footprint); read from zip.
+driver_templates:
+  S1: Evaporite-bearing rocks nearby (source)
+  S2: I- and A-type felsic igneous rocks nearby (source)
+  S3: Mafic-ultramafic igneous rocks nearby (source)
+  S4: Fe-oxide-rich metasedimentary / ironstone rocks (source)
+  S5: Regional Na / Na-Ca alteration zone (source)
+  S6: Metasomatised lithospheric mantle signature (source)
+  D1: A- and high-temperature I-type felsic heat engine (energy)
+  D2: Mafic-ultramafic igneous heat engine (energy)
+  D3: Mafic intrusive complex at depth (energy)
+  P1: Mapped fault zone within 2.5 km (pathway)
+  P2: Crustal domain boundary zone (pathway)
+  P3: Lithospheric block boundary zone nearby (pathway)
+  P4: High-conductivity crustal fluid/melt pathway (pathway)
+  T1a: Pre- or syn-IOCG iron-oxide host rocks (deposition)
+  T1b: Dense magnetic (magnetite-rich) body (deposition)
+  T1c: Dense low-magnetic (hematite-rich) body (deposition)
+  T2: Magnetite-hematite redox gradient zone (deposition)
+  T3: Potassic alteration zone (deposition)

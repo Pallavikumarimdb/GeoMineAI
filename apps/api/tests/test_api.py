@@ -145,11 +145,30 @@ def test_real_artifacts_cloncurry_tc_low_conf_and_latency() -> None:
     if not (art_dir / "meta.json").exists():
         pytest.skip("Real artifacts/ not present")
 
+    import json
+
+    import matplotlib
+    import matplotlib.image
+    from pyproj import Transformer
+
     app = create_app(APISettings(artifacts_dir=art_dir))
     with TestClient(app) as client:
         for lat, lon in [(-20.70, 140.50), (-19.65, 134.19)]:
             r = client.get("/explain", params={"lat": lat, "lon": lon})
             assert r.status_code == 200
+            assert "top_contributor" in r.json()
+
+        # F3b: thin_high_score fixture
+        fix_path = Path("eval/fixtures/thin_high_score.json")
+        if fix_path.exists():
+            fix = json.loads(fix_path.read_text(encoding="utf-8"))
+            rf = client.get("/explain", params={"lat": fix["lat"], "lon": fix["lon"]})
+            assert rf.status_code == 200
+            fdata = rf.json()
+            assert fdata["percentile"] >= fix["min_percentile"]
+            assert fdata["confidence"] == fix["expected_confidence"]
+            for base in fix["expected_silent_evidence_bases"]:
+                assert base in fdata["coverage"]["evidence_bases_silent"]
 
         st = client.app.state.store
         low_idx = np.where(st.confidence == "low")[0]
@@ -159,3 +178,29 @@ def test_real_artifacts_cloncurry_tc_low_conf_and_latency() -> None:
         )
         assert r_low.status_code == 200
         assert r_low.json()["confidence"] == "low"
+
+        # F1: EPSG:3857 PNG overlay alignment test across all 28 deposits
+        layers_meta = json.loads((art_dir / "layers" / "layers.json").read_text(encoding="utf-8"))
+        bl_layer = next(lyr for lyr in layers_meta if lyr["name"] == "baseline")
+        assert bl_layer["crs"] == "EPSG:3857"
+        img = matplotlib.image.imread(art_dir / "layers" / "baseline.png")
+        h, w, _ = img.shape
+        (s_m, w_m), (n_m, e_m) = bl_layer["bounds_3857"]
+        lut = matplotlib.colormaps["YlOrRd"](np.linspace(0.0, 1.0, 256))[:, :3]
+        t_3857 = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
+
+        deps = client.get("/deposits").json()["features"]
+        agree = 0
+        for feat in deps:
+            dlon, dlat = feat["geometry"]["coordinates"]
+            xm, ym = t_3857.transform(dlon, dlat)
+            col = min(w - 1, max(0, int((xm - w_m) / (e_m - w_m) * w)))
+            row = min(h - 1, max(0, int((n_m - ym) / (n_m - s_m) * h)))
+            rgb = img[row, col, :3]
+            png_pct = float(np.argmin(np.sum((lut - rgb) ** 2, axis=1)) / 255.0 * 100.0)
+            cell_pct = float(
+                client.get("/cell", params={"lat": dlat, "lon": dlon}).json()["percentile"]
+            )
+            if abs(png_pct - cell_pct) <= 10.0:
+                agree += 1
+        assert agree >= 27, f"Only {agree}/{len(deps)} deposits matched PNG Mercator pixel!"

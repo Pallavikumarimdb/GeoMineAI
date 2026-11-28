@@ -25,6 +25,7 @@ from geomine_api.schemas import (
     RegionSummary,
     TargetItem,
     TargetsResponse,
+    TopContributor,
 )
 from geomine_api.store import COMPONENTS, EVIDENCE_BASES, ArtifactStore
 
@@ -94,30 +95,50 @@ def _lookup_valid_idx(store: ArtifactStore, lat: float, lon: float) -> int:
 
 
 def _drivers_and_limits(
-    store: ArtifactStore, families: list[str], lifts_row: np.ndarray
-) -> tuple[list[DriverItem], list[DriverItem]]:
-    pos_idx = [j for j in np.argsort(lifts_row)[::-1] if lifts_row[j] > 1e-6][:3]
+    store: ArtifactStore,
+    families: list[str],
+    lifts_row: np.ndarray,
+    contribs_row: np.ndarray,
+) -> tuple[TopContributor, list[DriverItem], list[DriverItem]]:
+    # Always return the 3 strongest drivers by lift (even if <= 0)
+    top_idx = list(np.argsort(lifts_row)[::-1][:3])
     neg_idx = [j for j in np.argsort(lifts_row) if lifts_row[j] < -1e-6][:3]
+
+    def _driver_text(j: int) -> str:
+        tmpl = store.driver_template(families[j])
+        lift_val = float(lifts_row[j])
+        if lift_val <= 0:
+            return f"{tmpl} (below typical, {lift_val:+.3f})"
+        return f"{tmpl} ({lift_val:+.3f})"
 
     top_drivers = [
         DriverItem(
-            text=f"{families[j]} ({store.family_label(families[j])}, {lifts_row[j]:+.3f} lift)",
+            text=_driver_text(j),
             family=families[j],
             component=store.family_component(families[j]),
             lift=round(float(lifts_row[j]), 4),
+            contribution=round(float(contribs_row[j]), 4),
         )
-        for j in pos_idx
+        for j in top_idx
     ]
     limiting = [
         DriverItem(
-            text=f"{families[j]} ({store.family_label(families[j])}, {lifts_row[j]:+.3f} lift)",
+            text=_driver_text(j),
             family=families[j],
             component=store.family_component(families[j]),
             lift=round(float(lifts_row[j]), 4),
+            contribution=round(float(contribs_row[j]), 4),
         )
         for j in neg_idx
     ]
-    return top_drivers, limiting
+    best_j = top_idx[0]
+    top_contrib = TopContributor(
+        family=families[best_j],
+        layer_title=store.family_label(families[best_j]),
+        component=store.family_component(families[best_j]),
+        text=_driver_text(best_j),
+    )
+    return top_contrib, top_drivers, limiting
 
 
 def _nearest_deposit(store: ArtifactStore, idx: int) -> NearestDeposit | None:
@@ -186,7 +207,9 @@ def get_explain(store: ArtifactStore, lat: float, lon: float, model: str) -> Exp
             intercept=round(store.lr_intercept, 4), families=fam_items
         )
 
-    top_drivers, limiting = _drivers_and_limits(store, families, lifts[idx])
+    top_contrib, top_drivers, limiting = _drivers_and_limits(
+        store, families, lifts[idx], contribs[idx]
+    )
 
     flags = [store.has_geology[idx], store.has_geophysics[idx], store.has_crustal[idx]]
     present = [EVIDENCE_BASES[i] for i, ok in enumerate(flags) if ok]
@@ -238,6 +261,7 @@ def get_explain(store: ArtifactStore, lat: float, lon: float, model: str) -> Exp
     return ExplainResponse(
         **cell.model_dump(),
         contributions=contrib_block,
+        top_contributor=top_contrib,
         top_drivers=top_drivers,
         limiting_factors=limiting,
         coverage=coverage,
@@ -256,7 +280,7 @@ def _select_targets_from_mask(
     min_spacing_km: float,
     min_confidence: str,
 ) -> list[TargetItem]:
-    scores, pcts, _, families, _, lifts, _, _, _ = _model_arrays(store, model)
+    scores, pcts, _, families, contribs, lifts, _, _, _ = _model_arrays(store, model)
 
     cand_mask = mask & (store.cell_dist_to_deposit_km >= min_km_from_known)
     if min_confidence == "high":
@@ -284,14 +308,17 @@ def _select_targets_from_mask(
 
     items: list[TargetItem] = []
     for rank, idx in enumerate(selected, start=1):
-        top_d, _ = _drivers_and_limits(store, families, lifts[idx])
+        _, top_d, _ = _drivers_and_limits(store, families, lifts[idx], contribs[idx])
         reason = top_d[0].text if top_d else "No above-median drivers"
+        lon_val = float(store.lon[idx])
+        district = "Tennant Creek" if lon_val < 137.0 else "Cloncurry-Mount Isa"
         items.append(
             TargetItem(
                 rank=rank,
                 cell_id=str(store.cell_ids[idx]),
+                district=district,
                 lat=round(float(store.lat[idx]), 4),
-                lon=round(float(store.lon[idx]), 4),
+                lon=round(lon_val, 4),
                 score=round(float(scores[idx]), 1),
                 percentile=round(float(pcts[idx]), 1),
                 confidence=str(store.confidence[idx]),  # type: ignore[arg-type]
@@ -353,6 +380,7 @@ def get_targets(
         if targets
         else "No valid cells matched the requested bbox, distance, and confidence filters."
     )
+    districts_rep = sorted({t.district for t in targets})
     return TargetsResponse(
         params={
             "n": n,
@@ -363,6 +391,7 @@ def get_targets(
             "min_confidence": min_confidence,
         },
         n_returned=len(targets),
+        districts_represented=districts_rep,
         message=msg,
         targets=targets,
     )

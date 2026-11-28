@@ -10,15 +10,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import yaml
-from geomine.config import load_config
 from geomine.contracts import (
     BaselineScoresSchema,
     GridSchema,
     LabelsSchema,
     LRScoresSchema,
 )
-from geomine.features.registry import FAMILY_BY_NAME, FAMILY_REGISTRY
-from geomine.models.explain import FAMILY_LABELS
+from geomine.features.registry import FAMILY_BY_NAME, FAMILY_LABELS, FAMILY_REGISTRY
 from scipy.spatial import cKDTree
 
 from geomine_api.geo import lonlat_to_metric
@@ -180,6 +178,12 @@ class ArtifactStore:
             if places_path.exists()
             else []
         )
+        layers_cfg_path = config_dir / "layers.yaml"
+        self.driver_templates: dict[str, str] = (
+            yaml.safe_load(layers_cfg_path.read_text(encoding="utf-8")).get("driver_templates", {})
+            if layers_cfg_path.exists()
+            else {}
+        )
 
     @staticmethod
     def _top_driver_family(families: list[str], lifts: np.ndarray) -> np.ndarray:
@@ -221,28 +225,12 @@ class ArtifactStore:
     def _load_deposits(
         self, valid_grid: pd.DataFrame, labels_df: pd.DataFrame
     ) -> list[dict[str, Any]]:
-        """Load the 28 labelled IOCG deposits from Excel if present, else from positive cells."""
-        xlsx_path = self.data_dir / "raw" / "149917_01_1.xlsx"
+        """Load the 28 IOCG deposits from deposits.parquet (or labels fallback)."""
+        dep_path = self.artifacts_dir / "deposits.parquet"
         cell_lookup = {str(cid): idx for idx, cid in enumerate(self.cell_ids)}
 
-        if xlsx_path.exists():
-            cfg = load_config()
-            raw = pd.read_excel(
-                xlsx_path,
-                sheet_name="Australia",
-                usecols=["Deposit", "Longitude", "Latitude", "Principal deposit type"],
-            )
-            sa = cfg.grid.study_area
-            mask = (
-                raw["Longitude"].notna()
-                & raw["Latitude"].notna()
-                & (raw["Longitude"] >= sa.lon_min)
-                & (raw["Longitude"] <= sa.lon_max)
-                & (raw["Latitude"] >= sa.lat_min)
-                & (raw["Latitude"] <= sa.lat_max)
-                & raw["Principal deposit type"].isin(set(cfg.labels.included_types))
-            )
-            sub = raw[mask]
+        if dep_path.exists():
+            sub = pd.read_parquet(dep_path)
             out: list[dict[str, Any]] = []
             for _, r in sub.iterrows():
                 lon, lat = float(r["Longitude"]), float(r["Latitude"])
@@ -250,12 +238,11 @@ class ArtifactStore:
                 idx = self.lookup_cell_xy(xm, ym)
                 if idx < 0:
                     continue
-                district = "Tennant Creek" if lon < 137.0 else "Cloncurry-Mount Isa"
                 out.append(
                     {
                         "name": str(r["Deposit"]),
                         "type": str(r["Principal deposit type"]),
-                        "district": district,
+                        "district": str(r["District"]),
                         "lon": lon,
                         "lat": lat,
                         "x_m": xm,
@@ -304,3 +291,8 @@ class ArtifactStore:
     @staticmethod
     def family_component(fam: str) -> str:
         return FAMILY_BY_NAME[fam].component
+
+    def driver_template(self, fam: str) -> str:
+        return self.driver_templates.get(
+            fam, f"{self.family_label(fam)} ({self.family_component(fam)})"
+        )

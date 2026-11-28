@@ -1,4 +1,4 @@
-"""Render EPSG:4326 PNG map overlays, layers.json, and footprint.geojson (Phase 7.1)."""
+"""Render EPSG:3857 (Web Mercator) PNG map overlays, layers.json, and footprint.geojson."""
 
 from __future__ import annotations
 
@@ -26,16 +26,8 @@ from geomine.config import load_config
 LEGEND_TEXT = "percentile within study area: a relative ranking, not a probability"
 
 LAYER_SPECS: list[tuple[str, str, str]] = [
-    (
-        "baseline",
-        "Baseline Prospectivity",
-        "Weighted geometric mean of 4 mineral-system components",
-    ),
-    (
-        "logreg",
-        "Logistic Regression (no_high_risk)",
-        "Spatial-CV logistic regression (14 families)",
-    ),
+    ("baseline", "Baseline Prospectivity", "Weighted geometric mean of 4 components"),
+    ("logreg", "Logistic Regression (no_high_risk)", "Spatial-CV LR (14 families)"),
     ("comp_source", "Component: Source", "Baseline Source component score"),
     ("comp_energy", "Component: Energy", "Baseline Energy component score"),
     ("comp_pathway", "Component: Pathway", "Baseline Pathway component score"),
@@ -64,11 +56,11 @@ def _percentile_grid(
     return pct.reshape((nrows, ncols))
 
 
-def _render_png(arr_4326: np.ndarray, out_png: Path) -> None:
+def _render_png(arr_3857: np.ndarray, out_png: Path) -> None:
     """Render a [0, 1] 2-D array (NaN -> transparent) to RGBA PNG."""
     cmap = matplotlib.colormaps["YlOrRd"]
-    valid = np.isfinite(arr_4326)
-    norm = np.where(valid, np.clip(arr_4326, 0.0, 1.0), 0.0)
+    valid = np.isfinite(arr_3857)
+    norm = np.where(valid, np.clip(arr_3857, 0.0, 1.0), 0.0)
     rgba = (cmap(norm) * 255).astype(np.uint8)
     rgba[~valid, 3] = 0
     rgba[valid, 3] = 215
@@ -76,7 +68,7 @@ def _render_png(arr_4326: np.ndarray, out_png: Path) -> None:
 
 
 def run_layers(profile: str | None = None) -> Path:
-    """Render EPSG:4326 PNG overlays, layers.json, and footprint.geojson into artifacts/layers/."""
+    """Render EPSG:3857 PNG overlays, layers.json (lat/lon bounds), and footprint.geojson."""
     cfg = load_config(profile=profile)
     assert cfg.paths.artifacts_dir is not None
     art_dir = cfg.paths.artifacts_dir
@@ -95,28 +87,37 @@ def run_layers(profile: str | None = None) -> Path:
 
     maxx = minx + ncols * cell
     miny = maxy - nrows * cell
+
+    # Render in Web Mercator (EPSG:3857) so Leaflet imageOverlay aligns without ~4 km shift
     dst_transform, dst_w, dst_h = calculate_default_transform(
-        cfg.grid.crs_metric, "EPSG:4326", ncols, nrows, minx, miny, maxx, maxy
+        cfg.grid.crs_metric, "EPSG:3857", ncols, nrows, minx, miny, maxx, maxy
     )
     if dst_w > 1600:
         scale = 1600.0 / dst_w
         dst_w = 1600
         dst_h = max(1, int(round(dst_h * scale)))
-        dst_transform = Affine.translation(dst_transform.c, dst_transform.f) * Affine.scale(
-            (dst_transform.a * (ncols / dst_w)) if False else (maxx - minx) / dst_w,
+        west_m, north_m = dst_transform * (0, 0)
+        east_m, south_m = dst_transform * (
+            int(round(dst_w / scale)),
+            int(round(dst_h / scale)),
         )
-        # Recompute exact WGS84 bounds for 1600 px width
-        t_ll = Transformer.from_crs(cfg.grid.crs_metric, "EPSG:4326", always_xy=True)
-        cx, cy = t_ll.transform([minx, maxx, minx, maxx], [miny, miny, maxy, maxy])
-        w_lon, e_lon = min(cx), max(cx)
-        s_lat, n_lat = min(cy), max(cy)
-        dst_transform = Affine.translation(w_lon, n_lat) * Affine.scale(
-            (e_lon - w_lon) / dst_w, -(n_lat - s_lat) / dst_h
+        dst_transform = Affine.translation(west_m, north_m) * Affine.scale(
+            (east_m - west_m) / dst_w, -(north_m - south_m) / dst_h
         )
 
-    west, north = dst_transform * (0, 0)
-    east, south = dst_transform * (dst_w, dst_h)
-    bounds = [[round(south, 6), round(west, 6)], [round(north, 6), round(east, 6)]]
+    west_m, north_m = dst_transform * (0, 0)
+    east_m, south_m = dst_transform * (dst_w, dst_h)
+    t_to_4326 = Transformer.from_crs("EPSG:3857", "EPSG:4326", always_xy=True)
+    west_lon, south_lat = t_to_4326.transform(west_m, south_m)
+    east_lon, north_lat = t_to_4326.transform(east_m, north_m)
+    bounds = [
+        [round(float(south_lat), 6), round(float(west_lon), 6)],
+        [round(float(north_lat), 6), round(float(east_lon), 6)],
+    ]
+    bounds_3857 = [
+        [round(float(south_m), 2), round(float(west_m), 2)],
+        [round(float(north_m), 2), round(float(east_m), 2)],
+    ]
 
     series_map: dict[str, pd.Series] = {
         "baseline": bl_df.set_index("cell_id")["baseline_score"],
@@ -142,7 +143,7 @@ def run_layers(profile: str | None = None) -> Path:
             src_transform=src_transform,
             src_crs=cfg.grid.crs_metric,
             dst_transform=dst_transform,
-            dst_crs="EPSG:4326",
+            dst_crs="EPSG:3857",
             resampling=Resampling.bilinear,
             src_nodata=np.nan,
             dst_nodata=np.nan,
@@ -154,26 +155,31 @@ def run_layers(profile: str | None = None) -> Path:
                 "name": name,
                 "title": title,
                 "description": desc,
+                "crs": "EPSG:3857",
                 "bounds": bounds,
+                "bounds_3857": bounds_3857,
                 "legend": LEGEND_TEXT,
                 "width": dst_w,
                 "height": dst_h,
             }
         )
-        print(f"[layers] Wrote {png_path} ({dst_w}x{dst_h})")
+        print(f"[layers] Wrote {png_path} ({dst_w}x{dst_h}, EPSG:3857)")
 
     layers_json = layers_dir / "layers.json"
     layers_json.write_text(json.dumps(meta_entries, indent=2), encoding="utf-8")
 
     # Footprint boundary GeoJSON in EPSG:4326
+    t_4326, w_4326, h_4326 = calculate_default_transform(
+        cfg.grid.crs_metric, "EPSG:4326", ncols, nrows, minx, miny, maxx, maxy
+    )
     mask_3577 = grid_df["in_study_area"].to_numpy(dtype=np.uint8).reshape((nrows, ncols))
-    mask_4326 = np.zeros((dst_h, dst_w), dtype=np.uint8)
+    mask_4326 = np.zeros((h_4326, w_4326), dtype=np.uint8)
     reproject(
         source=mask_3577,
         destination=mask_4326,
         src_transform=src_transform,
         src_crs=cfg.grid.crs_metric,
-        dst_transform=dst_transform,
+        dst_transform=t_4326,
         dst_crs="EPSG:4326",
         resampling=Resampling.nearest,
         src_nodata=0,
@@ -181,7 +187,7 @@ def run_layers(profile: str | None = None) -> Path:
     )
     feats = [
         {"type": "Feature", "properties": {"name": "study_area_footprint"}, "geometry": geom}
-        for geom, val in shapes(mask_4326, mask=(mask_4326 == 1), transform=dst_transform)
+        for geom, val in shapes(mask_4326, mask=(mask_4326 == 1), transform=t_4326)
         if val == 1
     ]
     geojson = {"type": "FeatureCollection", "features": feats}

@@ -86,7 +86,12 @@ class CellResponse(BaseModel):
     score: float
     percentile: float
     components: ComponentScores
-    confidence: Literal["high", "medium", "low"]
+    confidence: Literal["high", "medium", "low"] = Field(
+        description=(
+            "data-coverage level (which evidence bases support the cell), "
+            "NOT statistical confidence or accuracy"
+        )
+    )
     model: str
     model_version: str
     model_role: Literal["primary", "comparator"]
@@ -99,6 +104,16 @@ class DriverItem(BaseModel):
     family: str
     component: str
     lift: float
+    contribution: float
+
+
+class TopContributor(BaseModel):
+    """The single feature family with the largest positive (or least negative) lift."""
+
+    family: str
+    layer_title: str
+    component: str
+    text: str
 
 
 class FamilyContribution(BaseModel):
@@ -125,7 +140,12 @@ class CoverageBlock(BaseModel):
     evidence_bases_present: list[str]
     evidence_bases_silent: list[str]
     missing_layers: int
-    confidence: Literal["high", "medium", "low"]
+    confidence: Literal["high", "medium", "low"] = Field(
+        description=(
+            "data-coverage level (which evidence bases support the cell), "
+            "NOT statistical confidence or accuracy"
+        )
+    )
     notes: str
 
 
@@ -150,6 +170,7 @@ class ExplainResponse(CellResponse):
     """Full per-cell explanation: score, contributions, lifts, coverage, and GA comparison."""
 
     contributions: ContributionsBlock
+    top_contributor: TopContributor
     top_drivers: list[DriverItem]
     limiting_factors: list[DriverItem]
     coverage: CoverageBlock
@@ -163,11 +184,17 @@ class TargetItem(BaseModel):
 
     rank: int
     cell_id: str
+    district: Literal["Tennant Creek", "Cloncurry-Mount Isa"]
     lat: float
     lon: float
     score: float
     percentile: float
-    confidence: Literal["high", "medium", "low"]
+    confidence: Literal["high", "medium", "low"] = Field(
+        description=(
+            "data-coverage level (which evidence bases support the cell), "
+            "NOT statistical confidence or accuracy"
+        )
+    )
     reason: str
     nearest_known_deposit: NearestDeposit | None
     top_drivers: list[DriverItem]
@@ -178,6 +205,7 @@ class TargetsResponse(BaseModel):
 
     params: dict[str, Any]
     n_returned: int
+    districts_represented: list[str]
     message: str | None = None
     targets: list[TargetItem]
 
@@ -242,7 +270,9 @@ class LayerItem(BaseModel):
     name: str
     title: str
     description: str
+    crs: str | None = None
     bounds: list[list[float]]
+    bounds_3857: list[list[float]] | None = None
     legend: str
     width: int
     height: int

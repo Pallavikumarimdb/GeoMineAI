@@ -23,30 +23,14 @@ import numpy as np
 import pandas as pd
 
 from geomine.config import GeoMineConfig, load_config
-from geomine.features.registry import COMPONENT_FAMILIES, FAMILY_BY_NAME, FAMILY_REGISTRY
+from geomine.features.registry import (
+    COMPONENT_FAMILIES,
+    FAMILY_BY_NAME,
+    FAMILY_LABELS,
+    FAMILY_REGISTRY,
+)
 from geomine.models.baseline import compute_baseline_scores
 from geomine.models.logreg import ABLATIONS, _ablation_columns, _make_pipeline
-
-FAMILY_LABELS: dict[str, str] = {
-    "S1": "Evaporite-bearing rocks",
-    "S2": "I/A-type felsic rocks",
-    "S3": "Mafic-ultramafic rocks",
-    "S4": "Fe-oxide-rich metasediments",
-    "S5": "Na / Na-Ca alteration",
-    "S6": "Metasomatised mantle",
-    "D1": "Felsic heat engines",
-    "D2": "Mafic heat engines",
-    "D3": "Deep mafic crust/underplate",
-    "P1": "Mapped faults (2.5 km)",
-    "P2": "Crustal domain boundaries",
-    "P3": "Lithospheric block boundaries",
-    "P4": "High-conductivity pathways",
-    "T1a": "Pre/syn-IOCG iron-oxide rocks",
-    "T1b": "Magnetite-rich bodies",
-    "T1c": "Hematite-rich bodies",
-    "T2": "Magnetite-hematite overlap",
-    "T3": "Potassic alteration",
-}
 
 
 def _confidence_from_coverage(cov_row: pd.Series) -> str:
@@ -394,10 +378,30 @@ def write_meta_json(
     validation: dict[str, Any] = {}
     if cv_path.exists():
         s_df = pd.read_parquet(cv_path)
+        pooled_models = _format_val_rows(s_df)
+        bl_row = next((m for m in pooled_models if m["model"] == "baseline"), pooled_models[0])
+        validation["headline"] = {
+            "primary_model": "baseline",
+            "scheme": "5-fold stratified 100 km spatial block CV (pooled within-fold ranks)",
+            "n_deposits": int(s_df["n_deposits"].iloc[0]),
+            "n_blocks": int(s_df["n_pos_blocks"].iloc[0]),
+            "auc": bl_row["auc"],
+            "auc_block_ci": bl_row["auc_block_ci"],
+            "capture_5": bl_row["capture_5"],
+            "capture_5_block_ci": bl_row["capture_5_block_ci"],
+            "capture_10": bl_row["capture_10"],
+            "capture_10_block_ci": bl_row["capture_10_block_ci"],
+            "capture_20": bl_row["capture_20"],
+            "capture_20_block_ci": bl_row["capture_20_block_ci"],
+            "caveat": (
+                "Indicative only: 25 positive cells in 8 spatial blocks across 2 districts; "
+                "top models' 95% block-bootstrap CIs overlap."
+            ),
+        }
         validation["pooled"] = {
             "n_deposits": int(s_df["n_deposits"].iloc[0]),
             "n_blocks": int(s_df["n_pos_blocks"].iloc[0]),
-            "models": _format_val_rows(s_df),
+            "models": pooled_models,
         }
     buf_path = art_dir / "cv_buffered.parquet"
     if buf_path.exists():

@@ -165,6 +165,7 @@ class LayersConfig(BaseModel):
 
     layers: dict[str, LayerEntry] = Field(default_factory=dict)
     inventory_errors: dict[str, str] = Field(default_factory=dict)
+    driver_templates: dict[str, str] = Field(default_factory=dict)
 
 
 class BaselineWeightsConfig(BaseModel):

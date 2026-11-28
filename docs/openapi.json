@@ -609,7 +609,8 @@
               "medium",
               "low"
             ],
-            "title": "Confidence"
+            "title": "Confidence",
+            "description": "data-coverage level (which evidence bases support the cell), NOT statistical confidence or accuracy"
           },
           "model": {
             "type": "string",
@@ -819,7 +820,8 @@
               "medium",
               "low"
             ],
-            "title": "Confidence"
+            "title": "Confidence",
+            "description": "data-coverage level (which evidence bases support the cell), NOT statistical confidence or accuracy"
           },
           "notes": {
             "type": "string",
@@ -854,6 +856,10 @@
           "lift": {
             "type": "number",
             "title": "Lift"
+          },
+          "contribution": {
+            "type": "number",
+            "title": "Contribution"
           }
         },
         "type": "object",
@@ -861,7 +867,8 @@
           "text",
           "family",
           "component",
-          "lift"
+          "lift",
+          "contribution"
         ],
         "title": "DriverItem",
         "description": "A single feature-family driver or limiting factor measured by lift vs regional median."
@@ -906,7 +913,8 @@
               "medium",
               "low"
             ],
-            "title": "Confidence"
+            "title": "Confidence",
+            "description": "data-coverage level (which evidence bases support the cell), NOT statistical confidence or accuracy"
           },
           "model": {
             "type": "string",
@@ -926,6 +934,9 @@
           },
           "contributions": {
             "$ref": "#/components/schemas/ContributionsBlock"
+          },
+          "top_contributor": {
+            "$ref": "#/components/schemas/TopContributor"
           },
           "top_drivers": {
             "items": {
@@ -984,6 +995,7 @@
           "model_version",
           "model_role",
           "contributions",
+          "top_contributor",
           "top_drivers",
           "limiting_factors",
           "coverage",
@@ -1165,6 +1177,17 @@
             "type": "string",
             "title": "Description"
           },
+          "crs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crs"
+          },
           "bounds": {
             "items": {
               "items": {
@@ -1174,6 +1197,23 @@
             },
             "type": "array",
             "title": "Bounds"
+          },
+          "bounds_3857": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bounds 3857"
           },
           "legend": {
             "type": "string",
@@ -1516,6 +1556,14 @@
             "type": "string",
             "title": "Cell Id"
           },
+          "district": {
+            "type": "string",
+            "enum": [
+              "Tennant Creek",
+              "Cloncurry-Mount Isa"
+            ],
+            "title": "District"
+          },
           "lat": {
             "type": "number",
             "title": "Lat"
@@ -1539,7 +1587,8 @@
               "medium",
               "low"
             ],
-            "title": "Confidence"
+            "title": "Confidence",
+            "description": "data-coverage level (which evidence bases support the cell), NOT statistical confidence or accuracy"
           },
           "reason": {
             "type": "string",
@@ -1567,6 +1616,7 @@
         "required": [
           "rank",
           "cell_id",
+          "district",
           "lat",
           "lon",
           "score",
@@ -1589,6 +1639,13 @@
           "n_returned": {
             "type": "integer",
             "title": "N Returned"
+          },
+          "districts_represented": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Districts Represented"
           },
           "message": {
             "anyOf": [
@@ -1613,10 +1670,40 @@
         "required": [
           "params",
           "n_returned",
+          "districts_represented",
           "targets"
         ],
         "title": "TargetsResponse",
         "description": "Ranked list of non-overlapping target cells matching spatial filters."
+      },
+      "TopContributor": {
+        "properties": {
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "layer_title": {
+            "type": "string",
+            "title": "Layer Title"
+          },
+          "component": {
+            "type": "string",
+            "title": "Component"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "family",
+          "layer_title",
+          "component",
+          "text"
+        ],
+        "title": "TopContributor",
+        "description": "The single feature family with the largest positive (or least negative) lift."
       },
       "ValidationError": {
         "properties": {

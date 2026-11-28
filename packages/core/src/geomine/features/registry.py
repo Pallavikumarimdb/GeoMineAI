@@ -235,3 +235,24 @@ LOW_RISK_FAMILIES: frozenset[str] = frozenset(
 COMPONENT_FAMILIES: dict[str, list[str]] = {}
 for _spec in FAMILY_REGISTRY:
     COMPONENT_FAMILIES.setdefault(_spec.component, []).append(_spec.family)
+
+FAMILY_LABELS: dict[str, str] = {
+    "S1": "Evaporite-bearing rocks",
+    "S2": "I/A-type felsic rocks",
+    "S3": "Mafic-ultramafic rocks",
+    "S4": "Fe-oxide-rich metasediments",
+    "S5": "Na / Na-Ca alteration",
+    "S6": "Metasomatised mantle",
+    "D1": "Felsic heat engines",
+    "D2": "Mafic heat engines",
+    "D3": "Deep mafic crust/underplate",
+    "P1": "Mapped faults (2.5 km)",
+    "P2": "Crustal domain boundaries",
+    "P3": "Lithospheric block boundaries",
+    "P4": "High-conductivity pathways",
+    "T1a": "Pre/syn-IOCG iron-oxide rocks",
+    "T1b": "Magnetite-rich bodies",
+    "T1c": "Hematite-rich bodies",
+    "T2": "Magnetite-hematite overlap",
+    "T3": "Potassic alteration",
+}

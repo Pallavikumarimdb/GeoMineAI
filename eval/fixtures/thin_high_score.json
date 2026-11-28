@@ -1,0 +1,9 @@
+{
+  "cell_id": "c_320_81",
+  "lat": -19.9702,
+  "lon": 134.3323,
+  "min_percentile": 90.0,
+  "expected_confidence": "medium",
+  "expected_silent_evidence_bases": ["geophysics"],
+  "note": "High-scoring cell (99.98th percentile) with silent geophysics evidence base."
+}

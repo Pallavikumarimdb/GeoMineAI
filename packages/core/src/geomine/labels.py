@@ -332,6 +332,9 @@ def run_labels(force: bool = False, profile: str | None = None) -> Path:
     cfg.paths.artifacts_dir.mkdir(parents=True, exist_ok=True)
     cfg.paths.docs_dir.mkdir(parents=True, exist_ok=True)
     labels_df.to_parquet(out_path, index=False)
+    pd.DataFrame(stats["positives"]).to_parquet(
+        cfg.paths.artifacts_dir / "deposits.parquet", index=False
+    )
     docs_path.write_text(_format_labels_md(cfg, stats), encoding="utf-8")
     write_step_cache(cache_dir, f"labels_{cfg.grid.active_profile}", step_key)
     print(
