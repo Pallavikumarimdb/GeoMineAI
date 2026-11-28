@@ -315,7 +315,8 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
                 "",
                 f"Folds skipped because 50 km buffer removed all training positives: **{n_skip}** "
                 f"(all models evaluated on the same remaining **{n_buf_dep}** held-out deposits; "
-                f"unbuffered column has `n = {n_dep}` deposits).",
+                f"unbuffered column has `n = {n_dep}` deposits; buffered LR folds train on only "
+                f"`4–18` positives).",
                 "",
             ]
         )
@@ -451,7 +452,11 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
         lines.extend(
             [
                 "",
-                "### Baseline Ablations LODO (Indicative: 4 blocks per district)",
+                "### Baseline Ablations: Per-District Performance of Fixed-Weight Score "
+                "(No Fitting, Not Transfer)",
+                "",
+                "Evaluated on each district without fitting "
+                "(indicative Block CIs: 4 blocks per district):",
                 "",
                 "| Transfer | Baseline Variant | AUC [Indicative Block CI] | Cap@10% | Cap@20% |",
                 "|---|---|---:|---:|---:|",
@@ -476,7 +481,9 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
                 "",
                 f"Comparing standardized logistic-regression weights fitted on Tennant Creek "
                 f"only, Cloncurry-Mount Isa only, and all data (**{n_flips}** of "
-                f"{len(dc_df)} families flip sign between districts):",
+                f"{len(dc_df)} families flip sign between districts, with coefficient magnitudes "
+                f"up to `~12` on only `10–15` positives per district — unstable and consistent "
+                f"with overfitting/collinearity, not proof of geological differences):",
                 "",
                 "| Family | Component | Coef (TC) | Coef (Mt Isa) | Coef (All) | Sign Flip? |",
                 "|---|---|---:|---:|---:|---|",

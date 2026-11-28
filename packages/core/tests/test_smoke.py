@@ -30,3 +30,16 @@ def test_cli_help() -> None:
         "all",
     ]:
         assert cmd in result.output
+
+
+def test_import_contracts_does_not_import_geo_deps() -> None:
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, geomine.contracts; "
+        "bad = [m for m in ('geopandas', 'rasterio', 'pyogrio', 'sklearn') if m in sys.modules]; "
+        "assert not bad, f'Unexpected imports: {bad}'"
+    )
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, proc.stderr

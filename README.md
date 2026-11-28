@@ -42,10 +42,10 @@ Pooled within-fold percentile ranks with `2000`-resample **block-level** 95% CIs
 
 Key conclusions:
 - **Overlapping CIs**: All top models' 95% block-bootstrap CIs overlap (`n = 25` deposits in `8` positive blocks); no winner is declared.
-- **LR neighbour interpolation & non-transferability**: LR's high pooled spatial-CV scores are largely neighbour interpolation within districts—under a `50 km` exclusion buffer `no_high_risk` drops from `0.933` to `0.636`, and LR does not transfer across districts (`LODO AUC 0.162–0.547`; 7 of 14 `no_high_risk` standardized coefficients flip sign between Tennant Creek and Cloncurry-Mount Isa).
-- **Baseline stability & caveat**: The zero-tuning `baseline` is stable across buffered CV (`0.920`) and LODO (`0.800–0.975`), **but** its inputs are GA criterion layers and may embed deposit knowledge.
+- **LR neighbour interpolation & instability**: LR's high pooled spatial-CV scores are largely neighbour interpolation within districts—under a `50 km` exclusion buffer (where LR folds train on only `4–18` positives) `no_high_risk` drops from `0.933` to `0.636`, and LR does not transfer across districts (`LODO AUC 0.162–0.547`). Standardized `no_high_risk` coefficients reach magnitudes up to `~12` with `7` of `14` sign flips on only `10–15` positives per district—unstable and consistent with overfitting/collinearity, not proof of geological differences. (Baseline LODO numbers reflect per-district performance of a fixed-weight score with no fitting, not transfer.)
+- **Baseline stability & caveat**: The zero-tuning `baseline` is stable across buffered CV (`0.920`) and per-district checks (`0.800–0.975`), **but** its inputs are GA criterion layers and may embed deposit knowledge.
 - **Disclosures**:
-  - Equal baseline weights (`0.25` each) and `eps = 0.05` were set in [baseline_weights.yaml](config/baseline_weights.yaml) before evaluation (initial scaffold commit `d022ea8`).
+  - Equal baseline weights (`0.25` each) were set in [baseline_weights.yaml](config/baseline_weights.yaml) in `d022ea8` and `eps = 0.05` in `3fb70bf`, before any evaluation.
   - `no_high_risk` was selected as the primary LR ablation *after* observing spatial CV results.
   - GA's `IOCG_C` shares direct input layers (`D3`, `S6`) with our features.
 

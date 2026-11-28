@@ -98,7 +98,7 @@ Total positive deposits ranking below the 50th percentile under `baseline` or `n
 
 ## 7. Buffered Spatial CV (50 km Exclusion) vs Unbuffered (100 km Blocks)
 
-Folds skipped because 50 km buffer removed all training positives: **1** (all models evaluated on the same remaining **20** held-out deposits; unbuffered column has `n = 25` deposits).
+Folds skipped because 50 km buffer removed all training positives: **1** (all models evaluated on the same remaining **20** held-out deposits; unbuffered column has `n = 25` deposits; buffered LR folds train on only `4–18` positives).
 
 | Fold | Test Positive Blocks | Test Pos | Train Pos Before Buffer | Train Pos After 50 km Buffer | Status |
 |---:|---|---:|---:|---:|---|
@@ -168,7 +168,9 @@ Train on Tennant Creek (`lon < 137`, 15 positives) -> test Cloncurry-Mount Isa (
 
 **Note**: Removing the 4 high-risk families (`baseline_no_high_risk`, AUC 0.882) changes AUC by `-0.017` vs `baseline_all_18` (0.898).
 
-### Baseline Ablations LODO (Indicative: 4 blocks per district)
+### Baseline Ablations: Per-District Performance of Fixed-Weight Score (No Fitting, Not Transfer)
+
+Evaluated on each district without fitting (indicative Block CIs: 4 blocks per district):
 
 | Transfer | Baseline Variant | AUC [Indicative Block CI] | Cap@10% | Cap@20% |
 |---|---|---:|---:|---:|
@@ -179,7 +181,7 @@ Train on Tennant Creek (`lon < 137`, 15 positives) -> test Cloncurry-Mount Isa (
 
 ## 11. LR Standardized Coefficients by District (`no_high_risk`)
 
-Comparing standardized logistic-regression weights fitted on Tennant Creek only, Cloncurry-Mount Isa only, and all data (**7** of 14 families flip sign between districts):
+Comparing standardized logistic-regression weights fitted on Tennant Creek only, Cloncurry-Mount Isa only, and all data (**7** of 14 families flip sign between districts, with coefficient magnitudes up to `~12` on only `10–15` positives per district — unstable and consistent with overfitting/collinearity, not proof of geological differences):
 
 | Family | Component | Coef (TC) | Coef (Mt Isa) | Coef (All) | Sign Flip? |
 |---|---|---:|---:|---:|---|

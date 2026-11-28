@@ -205,27 +205,48 @@ def build_explain_baseline(
         out[f"ln_contrib_{comp}"] = ln_c
         comp_ln_contribs[comp] = ln_c
 
-    # Per-family raw values
+    # Per-family raw values & exact proportional allocation of component log-contribution
     all_fams = [s.family for s in FAMILY_REGISTRY if s.family in vf.columns]
-    for fam in all_fams:
-        out[f"fam_{fam}"] = vf[fam].to_numpy(dtype=np.float64)
-
-    # Top-3 active drivers by raw family coverage fraction
-    fam_matrix = vf[all_fams].fillna(0.0).to_numpy(dtype=np.float64)
-    top3_list: list[str] = []
-    for i in range(len(vf)):
-        row_vals = fam_matrix[i]
-        top_idx = np.argsort(row_vals)[::-1][:3]
-        drivers = [
-            f"{all_fams[j]} ({FAMILY_LABELS.get(all_fams[j], all_fams[j])}, {row_vals[j]:.2f})"
-            for j in top_idx
-            if row_vals[j] > 0
-        ]
-        top3_list.append(
-            "; ".join(drivers) if drivers else "No active geological/geophysical features"
+    fam_alloc: dict[str, np.ndarray] = {}
+    for comp, fam_list in COMPONENT_FAMILIES.items():
+        present = [f for f in fam_list if f in vf.columns]
+        raw_mat = vf[present].fillna(0.0).to_numpy(dtype=np.float64)
+        row_sum = raw_mat.sum(axis=1, keepdims=True)
+        shares = np.where(
+            row_sum > 0, raw_mat / np.where(row_sum > 0, row_sum, 1.0), 1.0 / len(present)
         )
+        alloc_mat = shares * comp_ln_contribs[comp][:, None]
+        for j, fam in enumerate(present):
+            out[f"fam_{fam}"] = vf[fam].to_numpy(dtype=np.float64)
+            out[f"contrib_{fam}"] = alloc_mat[:, j]
+            fam_alloc[fam] = alloc_mat[:, j]
+
+    # Lift = contrib - median(contrib) across valid study-area cells
+    contrib_mat = np.column_stack([fam_alloc[f] for f in all_fams])
+    med_contrib = np.median(contrib_mat, axis=0, keepdims=True)
+    lift_mat = contrib_mat - med_contrib
+    for j, fam in enumerate(all_fams):
+        out[f"lift_{fam}"] = lift_mat[:, j]
+
+    top3_list: list[str] = []
+    limit3_list: list[str] = []
+    for i in range(len(vf)):
+        row_lift = lift_mat[i]
+        pos_idx = [j for j in np.argsort(row_lift)[::-1] if row_lift[j] > 1e-6][:3]
+        neg_idx = [j for j in np.argsort(row_lift) if row_lift[j] < -1e-6][:3]
+        drivers = [
+            f"{all_fams[j]} ({FAMILY_LABELS.get(all_fams[j], all_fams[j])}, {row_lift[j]:+.3f})"
+            for j in pos_idx
+        ]
+        limits = [
+            f"{all_fams[j]} ({FAMILY_LABELS.get(all_fams[j], all_fams[j])}, {row_lift[j]:+.3f})"
+            for j in neg_idx
+        ]
+        top3_list.append("; ".join(drivers) if drivers else "No above-median drivers")
+        limit3_list.append("; ".join(limits) if limits else "No below-median limiting factors")
 
     out["top_3_drivers"] = top3_list
+    out["limiting_factors"] = limit3_list
     out["coverage_flag"] = vc["coverage_flag"].to_numpy()
     out["confidence"] = [_confidence_from_coverage(vc.iloc[i]) for i in range(len(vc))]
     out["ga_comprehensive_score"] = vga["ga_comprehensive_score"].to_numpy()
@@ -292,19 +313,31 @@ def build_explain_logreg(
     for j, fam in enumerate(cols):
         out[f"contrib_{fam}"] = contribs[:, j]
 
-    # Top-3 positive logit drivers per cell
+    # Lift = contrib - median(contrib) across valid study-area cells
+    med_c = np.median(contribs, axis=0, keepdims=True)
+    lift_mat = contribs - med_c
+    for j, fam in enumerate(cols):
+        out[f"lift_{fam}"] = lift_mat[:, j]
+
     top3_list: list[str] = []
+    limit3_list: list[str] = []
     for i in range(len(vf)):
-        row_c = contribs[i]
-        top_idx = np.argsort(row_c)[::-1][:3]
+        row_lift = lift_mat[i]
+        pos_idx = [j for j in np.argsort(row_lift)[::-1] if row_lift[j] > 1e-6][:3]
+        neg_idx = [j for j in np.argsort(row_lift) if row_lift[j] < -1e-6][:3]
         drivers = [
-            f"{cols[j]} ({FAMILY_LABELS.get(cols[j], cols[j])}, {row_c[j]:+.2f})"
-            for j in top_idx
-            if row_c[j] > 0
+            f"{cols[j]} ({FAMILY_LABELS.get(cols[j], cols[j])}, {row_lift[j]:+.3f})"
+            for j in pos_idx
         ]
-        top3_list.append("; ".join(drivers) if drivers else "No positive logit drivers")
+        limits = [
+            f"{cols[j]} ({FAMILY_LABELS.get(cols[j], cols[j])}, {row_lift[j]:+.3f})"
+            for j in neg_idx
+        ]
+        top3_list.append("; ".join(drivers) if drivers else "No above-median logit drivers")
+        limit3_list.append("; ".join(limits) if limits else "No below-median limiting factors")
 
     out["top_3_drivers"] = top3_list
+    out["limiting_factors"] = limit3_list
     out["coverage_flag"] = vc["coverage_flag"].to_numpy()
     out["confidence"] = [_confidence_from_coverage(vc.iloc[i]) for i in range(len(vc))]
     out["ga_comprehensive_score"] = vga["ga_comprehensive_score"].to_numpy()

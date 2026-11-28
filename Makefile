@@ -1,7 +1,7 @@
 .PHONY: setup download inventory grid labels features baseline train evaluate explain pipeline test lint all all-dev
 
 setup:
-	uv sync --all-packages
+	uv sync --all-packages --all-extras
 
 download:
 	uv run geomine download

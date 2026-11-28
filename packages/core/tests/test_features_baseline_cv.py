@@ -196,10 +196,11 @@ def test_per_cell_explanations_exact_additivity() -> None:
 
     exp_bl = build_explain_baseline(cfg, features_df, coverage_df, grid_df, ga_posthoc)
     ln_cols = [f"ln_contrib_{c}" for c in ("source", "energy", "pathway", "deposition")]
+    expected_ln = np.log(exp_bl["score"].to_numpy() / 100.0)
+    np.testing.assert_allclose(exp_bl[ln_cols].sum(axis=1).to_numpy(), expected_ln, atol=1e-9)
+    fam_contrib_cols = [f"contrib_{s.family}" for s in FAMILY_REGISTRY]
     np.testing.assert_allclose(
-        exp_bl[ln_cols].sum(axis=1).to_numpy(),
-        np.log(exp_bl["score"].to_numpy() / 100.0),
-        atol=1e-9,
+        exp_bl[fam_contrib_cols].sum(axis=1).to_numpy(), expected_ln, atol=1e-9
     )
 
     exp_lr = build_explain_logreg(
