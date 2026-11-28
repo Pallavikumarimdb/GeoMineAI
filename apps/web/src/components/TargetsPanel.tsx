@@ -48,12 +48,17 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
 
   return (
     <section className="panel-card" aria-label="Ranked exploration targets">
-      <h2>Top Targets</h2>
-      <p style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: 0 }}>
-        Targets are ranked cells, not drill recommendations.
-      </p>
+      <div className="section-head">
+        <div className="icon-badge emerald" aria-hidden="true">
+          ◎
+        </div>
+        <div>
+          <h2>Top Targets</h2>
+          <span className="section-sub">Ranked cells, not drill recommendations</span>
+        </div>
+      </div>
 
-      <form onSubmit={handleApply} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.4rem" }}>
+      <form onSubmit={handleApply} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.45rem" }}>
         <div className="field-row">
           <label htmlFor="targets-n">Count (1–20)</label>
           <input
@@ -76,7 +81,7 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
             onChange={(e) => setKmInput(Number(e.target.value))}
           />
         </div>
-        <button type="submit" className="btn btn-primary" style={{ gridColumn: "1 / -1", marginBottom: "0.5rem" }}>
+        <button type="submit" className="btn btn-amber" style={{ gridColumn: "1 / -1", marginBottom: "0.6rem" }}>
           Update Targets
         </button>
       </form>
@@ -98,7 +103,7 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
 
       {!loading && !error && data && data.targets.length > 0 && (
         <div>
-          <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginBottom: "0.35rem" }}>
+          <div style={{ fontSize: "0.73rem", color: "var(--text-muted)", marginBottom: "0.45rem" }}>
             Districts represented: {data.districts_represented.join(", ")}
           </div>
           <div role="list" aria-label="Target list">
@@ -114,16 +119,19 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
                 onClick={() => onSelectTarget(t)}
                 onKeyDown={(e) => handleKeyDown(idx, e)}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
-                  <span>
-                    #{t.rank} &middot; {t.district}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 700 }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
+                    <span className="rank-badge">#{t.rank}</span>
+                    <span>{t.district}</span>
                   </span>
-                  <span>
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.76rem", color: "var(--amber-bright)" }}>
                     {t.score.toFixed(1)} ({t.percentile.toFixed(1)}%)
                   </span>
                 </div>
-                <div style={{ fontSize: "0.78rem", marginTop: "0.15rem" }}>{t.reason}</div>
-                <div style={{ fontSize: "0.74rem", color: "var(--text-muted)", marginTop: "0.1rem" }}>
+                <div style={{ fontSize: "0.76rem", marginTop: "0.3rem", color: "var(--text-secondary)" }}>
+                  {t.reason}
+                </div>
+                <div style={{ fontSize: "0.71rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
                   Nearest deposit:{" "}
                   {t.nearest_known_deposit
                     ? `${t.nearest_known_deposit.name} (${t.nearest_known_deposit.distance_km} km)`

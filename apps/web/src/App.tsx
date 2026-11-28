@@ -24,6 +24,7 @@ type RightTab = "explain" | "targets" | "ask";
 type MobileTab = "map" | "explain" | "targets" | "validation" | "ask";
 
 export const App: React.FC = () => {
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [apiDown, setApiDown] = useState(false);
 
@@ -61,6 +62,10 @@ export const App: React.FC = () => {
   const [mobileTab, setMobileTab] = useState<MobileTab>("map");
   const [validationOpen, setValidationOpen] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
 
   const loadBootstrap = useCallback(async () => {
     try {
@@ -172,13 +177,37 @@ export const App: React.FC = () => {
       <header className="app-header">
         <div className="app-brand">
           <div className="brand-mark" aria-hidden="true">
-            GM
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3">
+              <polygon points="12 2 21 8.5 21 15.5 12 22 3 15.5 3 8.5 12 2" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
           </div>
           <div>
             <h1>GeoMine</h1>
-            <span className="app-subtitle">Tennant Creek – Mount Isa IOCG Prospectivity</span>
+            <span className="app-subtitle">Tennant Creek – Mount Isa IOCG</span>
           </div>
         </div>
+
+        <nav className="header-nav" aria-label="Primary workspace views">
+          <button
+            type="button"
+            className={`nav-pill ${!validationOpen ? "active" : ""}`}
+            onClick={() => setValidationOpen(false)}
+          >
+            View Map
+          </button>
+          <button
+            type="button"
+            className={`nav-pill ${validationOpen ? "active" : ""}`}
+            onClick={() => {
+              setValidationOpen(true);
+              setMobileTab("validation");
+            }}
+          >
+            Validation &amp; Limitations
+          </button>
+        </nav>
+
         <div className="header-actions">
           <div className="permanent-banner" role="note">
             Scores are a relative ranking, not a probability of finding a deposit.
@@ -186,12 +215,10 @@ export const App: React.FC = () => {
           <button
             type="button"
             className="btn"
-            onClick={() => {
-              setValidationOpen(true);
-              setMobileTab("validation");
-            }}
+            aria-label="Toggle color theme"
+            onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
           >
-            Validation & Limitations
+            {theme === "dark" ? "Light" : "Dark"}
           </button>
         </div>
       </header>
@@ -210,6 +237,15 @@ export const App: React.FC = () => {
           className={`sidebar-left ${mobileTab === "map" ? "" : "mobile-hidden"}`}
           aria-label="Layers and coordinates"
         >
+          <CoordinateForm
+            places={places}
+            onInspect={(lat, lon) => {
+              setPanTarget({ lat, lon, zoom: 9 });
+              void inspectLocation(lat, lon);
+            }}
+            errorMessage={explainError?.message}
+            errorHint={explainError?.hint}
+          />
           <LayerPanel
             layers={layers}
             activeLayer={activeLayerName}
@@ -219,15 +255,6 @@ export const App: React.FC = () => {
             showDeposits={showDeposits}
             onToggleDeposits={setShowDeposits}
             loading={layersLoading}
-          />
-          <CoordinateForm
-            places={places}
-            onInspect={(lat, lon) => {
-              setPanTarget({ lat, lon, zoom: 9 });
-              void inspectLocation(lat, lon);
-            }}
-            errorMessage={explainError?.message}
-            errorHint={explainError?.hint}
           />
         </aside>
 
@@ -263,6 +290,7 @@ export const App: React.FC = () => {
               aria-selected={rightTab === "explain"}
               onClick={() => setRightTab("explain")}
             >
+              <span className="tab-dot" style={{ background: "#f59e0b" }} aria-hidden="true" />
               Explain
             </button>
             <button
@@ -272,6 +300,7 @@ export const App: React.FC = () => {
               aria-selected={rightTab === "targets"}
               onClick={() => setRightTab("targets")}
             >
+              <span className="tab-dot" style={{ background: "#10b981" }} aria-hidden="true" />
               Targets
             </button>
             <button
@@ -281,6 +310,7 @@ export const App: React.FC = () => {
               aria-selected={rightTab === "ask"}
               onClick={() => setRightTab("ask")}
             >
+              <span className="tab-dot" style={{ background: "#22d3ee" }} aria-hidden="true" />
               Ask
             </button>
           </div>

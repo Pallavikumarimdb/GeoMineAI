@@ -31,18 +31,51 @@ export const CoordinateForm: React.FC<CoordinateFormProps> = ({
     onInspect(lat, lon);
   };
 
-  const handlePlaceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const place = places.find((p) => p.name === e.target.value);
-    if (!place) return;
+  const selectPlace = (place: PlaceItem) => {
     setLatStr(String(place.lat));
     setLonStr(String(place.lon));
     setLocalError(null);
     onInspect(place.lat, place.lon);
   };
 
+  const handlePlaceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const place = places.find((p) => p.name === e.target.value);
+    if (place) selectPlace(place);
+  };
+
   return (
     <section className="panel-card" aria-label="Coordinate lookup">
-      <h2>Jump to Location</h2>
+      <div className="section-head">
+        <div className="icon-badge teal" aria-hidden="true">
+          ⌖
+        </div>
+        <div>
+          <h2>Jump to Location</h2>
+          <span className="section-sub">Study districts &amp; coordinates</span>
+        </div>
+      </div>
+
+      {places.length > 0 && (
+        <div className="location-list" aria-label="Quick study locations">
+          {places.map((p) => (
+            <button
+              key={p.name}
+              type="button"
+              className="location-card"
+              onClick={() => selectPlace(p)}
+            >
+              <div>
+                <div className="location-card-name">{p.name}</div>
+                <div className="section-sub">{p.note}</div>
+              </div>
+              <span className="location-card-coords">
+                {p.lat.toFixed(2)}, {p.lon.toFixed(2)}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="field-row">
         <label htmlFor="place-select">Reference town</label>
         <select id="place-select" defaultValue="" onChange={handlePlaceChange}>
@@ -58,25 +91,27 @@ export const CoordinateForm: React.FC<CoordinateFormProps> = ({
       </div>
 
       <form onSubmit={handleSubmit} noValidate>
-        <div className="field-row">
-          <label htmlFor="coord-lat">Latitude (WGS84 / GDA94)</label>
-          <input
-            id="coord-lat"
-            type="text"
-            inputMode="decimal"
-            value={latStr}
-            onChange={(e) => setLatStr(e.target.value)}
-          />
-        </div>
-        <div className="field-row">
-          <label htmlFor="coord-lon">Longitude (WGS84 / GDA94)</label>
-          <input
-            id="coord-lon"
-            type="text"
-            inputMode="decimal"
-            value={lonStr}
-            onChange={(e) => setLonStr(e.target.value)}
-          />
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.45rem" }}>
+          <div className="field-row">
+            <label htmlFor="coord-lat">Latitude (WGS84 / GDA94)</label>
+            <input
+              id="coord-lat"
+              type="text"
+              inputMode="decimal"
+              value={latStr}
+              onChange={(e) => setLatStr(e.target.value)}
+            />
+          </div>
+          <div className="field-row">
+            <label htmlFor="coord-lon">Longitude (WGS84 / GDA94)</label>
+            <input
+              id="coord-lon"
+              type="text"
+              inputMode="decimal"
+              value={lonStr}
+              onChange={(e) => setLonStr(e.target.value)}
+            />
+          </div>
         </div>
         <button type="submit" className="btn btn-primary" style={{ width: "100%" }}>
           Inspect Cell
@@ -84,12 +119,12 @@ export const CoordinateForm: React.FC<CoordinateFormProps> = ({
       </form>
 
       {localError && (
-        <div style={{ marginTop: "0.4rem" }}>
+        <div style={{ marginTop: "0.45rem" }}>
           <ErrorState message={localError} />
         </div>
       )}
       {!localError && errorMessage && (
-        <div style={{ marginTop: "0.4rem" }}>
+        <div style={{ marginTop: "0.45rem" }}>
           <ErrorState message={errorMessage} hint={errorHint} />
         </div>
       )}

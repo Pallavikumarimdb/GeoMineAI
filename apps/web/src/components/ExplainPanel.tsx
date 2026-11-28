@@ -11,11 +11,15 @@ interface ExplainPanelProps {
   onRetry?: () => void;
 }
 
-const COMP_LABELS: Array<[keyof ExplainResponse["components"], string]> = [
-  ["source", "Source"],
-  ["energy", "Energy"],
-  ["pathway", "Pathway"],
-  ["deposition", "Deposition"],
+const COMP_META: Array<{
+  key: keyof ExplainResponse["components"];
+  label: string;
+  color: string;
+}> = [
+  { key: "source", label: "Source", color: "#22d3ee" },
+  { key: "energy", label: "Energy", color: "#f59e0b" },
+  { key: "pathway", label: "Pathway", color: "#8b5cf6" },
+  { key: "deposition", label: "Deposition", color: "#10b981" },
 ];
 
 export const ExplainPanel: React.FC<ExplainPanelProps> = ({
@@ -26,6 +30,14 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
   error,
   onRetry,
 }) => {
+  const maxAbsLift = data
+    ? Math.max(
+        0.05,
+        ...data.top_drivers.map((d) => Math.abs(d.lift)),
+        ...data.limiting_factors.map((d) => Math.abs(d.lift))
+      )
+    : 1;
+
   return (
     <section className="panel-card" aria-label="Cell explanation">
       <div
@@ -33,10 +45,18 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          marginBottom: "0.5rem",
+          marginBottom: "0.65rem",
         }}
       >
-        <h2 style={{ margin: 0 }}>Cell Explanation</h2>
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <div className="icon-badge amber" aria-hidden="true">
+            ✦
+          </div>
+          <div>
+            <h2>Cell Explanation</h2>
+            <span className="section-sub">Mineral-system breakdown</span>
+          </div>
+        </div>
         <div role="group" aria-label="Model selector" style={{ display: "flex", gap: "0.25rem" }}>
           <button
             type="button"
@@ -81,13 +101,20 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
           <div className="score-hero">
             <div>
               <div className="score-num">{data.score.toFixed(1)}</div>
-              <div style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
-                Cell {data.cell_id} ({data.cell_lat.toFixed(4)}, {data.cell_lon.toFixed(4)})
+              <div
+                style={{
+                  fontSize: "0.72rem",
+                  color: "var(--text-muted)",
+                  fontFamily: "var(--font-mono)",
+                  marginTop: "0.2rem",
+                }}
+              >
+                {data.cell_id} ({data.cell_lat.toFixed(4)}, {data.cell_lon.toFixed(4)})
               </div>
             </div>
             <div style={{ textAlign: "right" }}>
-              <div style={{ fontWeight: 700 }}>{data.percentile.toFixed(1)}th percentile</div>
-              <div style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
+              <div className="pct-badge">{data.percentile.toFixed(1)}th percentile</div>
+              <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: "0.25rem" }}>
                 {data.model} ({data.model_role})
               </div>
             </div>
@@ -101,13 +128,16 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
           )}
 
           <h3>Mineral-System Components (0–1)</h3>
-          {COMP_LABELS.map(([key, label]) => {
+          {COMP_META.map(({ key, label, color }) => {
             const val = data.components[key];
             return (
               <div className="bar-row" key={key}>
                 <span>{label}</span>
                 <div className="bar-track" aria-hidden="true">
-                  <div className="bar-fill" style={{ width: `${Math.min(100, val * 100)}%` }} />
+                  <div
+                    className="bar-fill"
+                    style={{ width: `${Math.min(100, val * 100)}%`, background: color }}
+                  />
                 </div>
                 <span style={{ textAlign: "right", fontFamily: "var(--font-mono)" }}>
                   {val.toFixed(2)}
@@ -116,33 +146,45 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
             );
           })}
 
-          <h3>Top Contributor & Drivers</h3>
-          <div style={{ fontSize: "0.81rem", marginBottom: "0.4rem" }}>
+          <h3>Top Contributor &amp; Drivers</h3>
+          <div style={{ fontSize: "0.78rem", marginBottom: "0.45rem", color: "var(--text-secondary)" }}>
             <strong>Primary driver:</strong> {data.top_contributor.text}
           </div>
           <div>
-            {data.top_drivers.map((d) => (
-              <div key={d.family} className="driver-pill">
-                {d.text}
-              </div>
-            ))}
+            {data.top_drivers.map((d) => {
+              const pct = Math.min(100, (Math.abs(d.lift) / maxAbsLift) * 100);
+              return (
+                <div key={d.family} className="driver-pill">
+                  <div>{d.text}</div>
+                  <div className="factor-bar-track" aria-hidden="true">
+                    <div className="factor-bar-fill pos" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {data.limiting_factors.length > 0 && (
             <>
               <h3>Limiting Factors</h3>
               <div>
-                {data.limiting_factors.map((d) => (
-                  <div key={d.family} className="limit-pill">
-                    {d.text}
-                  </div>
-                ))}
+                {data.limiting_factors.map((d) => {
+                  const pct = Math.min(100, (Math.abs(d.lift) / maxAbsLift) * 100);
+                  return (
+                    <div key={d.family} className="limit-pill">
+                      <div>{d.text}</div>
+                      <div className="factor-bar-track" aria-hidden="true">
+                        <div className="factor-bar-fill neg" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </>
           )}
 
           <h3>Data Coverage</h3>
-          <div style={{ fontSize: "0.8rem", fontWeight: 600 }}>
+          <div style={{ fontSize: "0.77rem", fontWeight: 600 }}>
             data coverage: {data.confidence}
           </div>
           <div className="chip-row">
@@ -159,14 +201,14 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
           </div>
 
           <h3>Nearest Known Deposit (Display Only)</h3>
-          <div style={{ fontSize: "0.8rem", marginBottom: "0.45rem" }}>
+          <div style={{ fontSize: "0.78rem", marginBottom: "0.45rem", color: "var(--text-secondary)" }}>
             {data.nearest_known_deposit
               ? `${data.nearest_known_deposit.name} (${data.nearest_known_deposit.distance_km} km, ${data.nearest_known_deposit.type})`
               : "None in dataset"}
           </div>
 
           <h3>GA Map Comparison (Percentile Space)</h3>
-          <table className="data-table">
+          <table className="validation-table">
             <thead>
               <tr>
                 <th>Map</th>
@@ -194,7 +236,7 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
           </table>
 
           <h3>Caveats</h3>
-          <ul style={{ margin: "0.2rem 0 0 1.1rem", padding: 0, fontSize: "0.78rem" }}>
+          <ul style={{ margin: "0.2rem 0 0 1.1rem", padding: 0, fontSize: "0.75rem", color: "var(--text-muted)" }}>
             {data.caveats.map((c) => (
               <li key={c}>{c}</li>
             ))}

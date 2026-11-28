@@ -23,30 +23,42 @@ export const LayerPanel: React.FC<LayerPanelProps> = ({
   loading,
 }) => (
   <section className="panel-card" aria-label="Map layers">
-    <h2>Map Layers</h2>
+    <div className="section-head">
+      <div className="icon-badge violet" aria-hidden="true">
+        ◈
+      </div>
+      <div>
+        <h2>Map Layers</h2>
+        <span className="section-sub">Prospectivity &amp; component overlays</span>
+      </div>
+    </div>
+
     {loading ? (
       <div className="skeleton" aria-label="Loading layers" />
     ) : (
       <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
         <legend className="sr-only">Active prospectivity overlay</legend>
         <div className="radio-list" role="radiogroup" aria-label="Score overlay">
-          {layers.map((lyr) => (
-            <label key={lyr.name} className="radio-item">
-              <input
-                type="radio"
-                name="overlay-layer"
-                value={lyr.name}
-                checked={activeLayer === lyr.name}
-                onChange={() => onSelectLayer(lyr.name)}
-              />
-              <span>{lyr.title}</span>
-            </label>
-          ))}
+          {layers.map((lyr) => {
+            const isSelected = activeLayer === lyr.name;
+            return (
+              <label key={lyr.name} className={`radio-item ${isSelected ? "active" : ""}`}>
+                <input
+                  type="radio"
+                  name="overlay-layer"
+                  value={lyr.name}
+                  checked={isSelected}
+                  onChange={() => onSelectLayer(lyr.name)}
+                />
+                <span>{lyr.title}</span>
+              </label>
+            );
+          })}
         </div>
       </fieldset>
     )}
 
-    <div className="field-row" style={{ marginTop: "0.6rem" }}>
+    <div className="field-row" style={{ marginTop: "0.7rem" }}>
       <label htmlFor="overlay-opacity">Overlay opacity ({Math.round(opacity * 100)}%)</label>
       <input
         id="overlay-opacity"

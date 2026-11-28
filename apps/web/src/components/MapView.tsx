@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
@@ -12,6 +12,8 @@ import {
   useMapEvents,
 } from "react-leaflet";
 import type { LayerItem } from "../api/client";
+
+type BasemapMode = "satellite" | "terrain" | "dark";
 
 interface MapViewProps {
   activeLayer: LayerItem | undefined;
@@ -56,6 +58,26 @@ const PanController: React.FC<{
   return null;
 };
 
+const BASEMAPS: Record<BasemapMode, { label: string; url: string; attribution: string }> = {
+  satellite: {
+    label: "Satellite",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics",
+  },
+  terrain: {
+    label: "Terrain",
+    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  },
+  dark: {
+    label: "Dark",
+    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  },
+};
+
 export const MapView: React.FC<MapViewProps> = ({
   activeLayer,
   opacity,
@@ -66,6 +88,8 @@ export const MapView: React.FC<MapViewProps> = ({
   panTarget,
   onMapClick,
 }) => {
+  const [basemap, setBasemap] = useState<BasemapMode>("satellite");
+
   const bounds: L.LatLngBoundsExpression | null = activeLayer
     ? [
         [activeLayer.bounds[0][0], activeLayer.bounds[0][1]],
@@ -76,74 +100,94 @@ export const MapView: React.FC<MapViewProps> = ({
         [-14.18, 141.52],
       ];
 
+  const activeBasemap = BASEMAPS[basemap];
+
   return (
-    <MapContainer
-      center={[-18.0, 137.15]}
-      zoom={6}
-      zoomSnap={0.25}
-      className="map-container"
-      aria-label="IOCG Prospectivity Map"
-    >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>'
-        url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-      />
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+      <div className="map-basemap-bar" role="group" aria-label="Basemap style">
+        {(Object.keys(BASEMAPS) as BasemapMode[]).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            className={`basemap-btn ${basemap === mode ? "active" : ""}`}
+            onClick={() => setBasemap(mode)}
+          >
+            {BASEMAPS[mode].label}
+          </button>
+        ))}
+      </div>
 
-      {activeLayer && (
-        <ImageOverlay
-          key={activeLayer.name}
-          url={`/layers/${activeLayer.name}.png`}
-          bounds={[
-            [activeLayer.bounds[0][0], activeLayer.bounds[0][1]],
-            [activeLayer.bounds[1][0], activeLayer.bounds[1][1]],
-          ]}
-          opacity={opacity}
-        />
-      )}
+      <MapContainer
+        center={[-18.0, 137.15]}
+        zoom={6}
+        zoomSnap={0.25}
+        className="map-container"
+        aria-label="IOCG Prospectivity Map"
+      >
+        <TileLayer key={basemap} attribution={activeBasemap.attribution} url={activeBasemap.url} />
 
-      {footprint && (
-        <GeoJSON
-          data={footprint}
-          style={{ color: "#0f172a", weight: 1.5, fillOpacity: 0, dashArray: "4 4" }}
-        />
-      )}
+        {activeLayer && (
+          <ImageOverlay
+            key={activeLayer.name}
+            url={`/layers/${activeLayer.name}.png`}
+            bounds={[
+              [activeLayer.bounds[0][0], activeLayer.bounds[0][1]],
+              [activeLayer.bounds[1][0], activeLayer.bounds[1][1]],
+            ]}
+            opacity={opacity}
+          />
+        )}
 
-      {showDeposits &&
-        deposits?.features.map((feat, i) => {
-          if (feat.geometry.type !== "Point") return null;
-          const [lon, lat] = feat.geometry.coordinates;
-          const props = (feat.properties ?? {}) as Record<string, unknown>;
-          const isTC = props.district === "Tennant Creek";
-          const color = isTC ? "#2563eb" : "#0f766e";
-          return (
-            <CircleMarker
-              key={`${String(props.name ?? i)}-${i}`}
-              center={[lat, lon]}
-              radius={5}
-              pathOptions={{ color: "#ffffff", weight: 1.5, fillColor: color, fillOpacity: 0.95 }}
-            >
-              <Popup>
-                <strong>{String(props.name)}</strong>
-                <div>{String(props.type)}</div>
-                <div>District: {String(props.district)}</div>
-                <div>
-                  Baseline: {String(props.baseline_score)} ({String(props.baseline_percentile)}%)
-                </div>
-              </Popup>
-            </CircleMarker>
-          );
-        })}
+        {footprint && (
+          <GeoJSON
+            data={footprint}
+            style={{ color: "#22d3ee", weight: 1.5, fillOpacity: 0, dashArray: "5 4" }}
+          />
+        )}
 
-      {selectedCoord && (
-        <CircleMarker
-          center={[selectedCoord.lat, selectedCoord.lon]}
-          radius={8}
-          pathOptions={{ color: "#111827", weight: 2.5, fillColor: "#facc15", fillOpacity: 0.9 }}
-        />
-      )}
+        {showDeposits &&
+          deposits?.features.map((feat, i) => {
+            if (feat.geometry.type !== "Point") return null;
+            const [lon, lat] = feat.geometry.coordinates;
+            const props = (feat.properties ?? {}) as Record<string, unknown>;
+            const isTC = props.district === "Tennant Creek";
+            const color = isTC ? "#38bdf8" : "#10b981";
+            return (
+              <CircleMarker
+                key={`${String(props.name ?? i)}-${i}`}
+                center={[lat, lon]}
+                radius={5}
+                pathOptions={{ color: "#080a0f", weight: 1.5, fillColor: color, fillOpacity: 0.95 }}
+              >
+                <Popup>
+                  <strong>{String(props.name)}</strong>
+                  <div>{String(props.type)}</div>
+                  <div>District: {String(props.district)}</div>
+                  <div>
+                    Baseline: {String(props.baseline_score)} ({String(props.baseline_percentile)}%)
+                  </div>
+                </Popup>
+              </CircleMarker>
+            );
+          })}
 
-      <MapEvents onMapClick={onMapClick} />
-      <PanController bounds={bounds} panTarget={panTarget} />
-    </MapContainer>
+        {selectedCoord && (
+          <CircleMarker
+            center={[selectedCoord.lat, selectedCoord.lon]}
+            radius={8}
+            pathOptions={{ color: "#ffffff", weight: 2.5, fillColor: "#f59e0b", fillOpacity: 0.95 }}
+          />
+        )}
+
+        <MapEvents onMapClick={onMapClick} />
+        <PanController bounds={bounds} panTarget={panTarget} />
+      </MapContainer>
+
+      <div className="map-coord-pill" aria-label="Selected coordinates">
+        {selectedCoord
+          ? `${selectedCoord.lat.toFixed(4)}, ${selectedCoord.lon.toFixed(4)}`
+          : "-18.0000, 137.1500 (Click map)"}
+      </div>
+    </div>
   );
 };
