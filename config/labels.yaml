@@ -1,5 +1,15 @@
-# Deposit-type mapping for IOCG prospectivity (populated after Phase 1/2 inspection)
+# Deposit-type mapping for IOCG prospectivity (Gate 2)
 target_name: "IOCG"
-included_types: []
-excluded_types: []
-notes: "To be populated from Appendix A unique deposit types in Phase 2."
+type_column: "Principal deposit type"
+included_types:
+  - "Tennant Creek-type copper-gold"
+  - "Ernest Henry-type copper-gold"
+excluded_types:
+  - "Intrusion-related copper"
+  - "Orogenic copper ± gold"
+  - "Supergene/oxide copper"
+  - "Vein-breccia pipe copper-gold"
+notes: >
+  Default mapping uses Principal deposit type only.
+  Tennant Creek-type and Ernest Henry-type are the two classic Australian IOCG
+  sub-types present inside the TISA raster footprint.

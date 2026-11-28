@@ -13,7 +13,7 @@ Discovered **42 rasters** (32 inputs + 10 GA outputs), **1 vector shapefile** (f
 
 | Source | Layer | Geom | CRS | Rows | Fields | Role |
 |---|---|---|---|---|---|---|
-| `IOCG_Prospectivity.zip` | `TISA_Investigation_Area` | Polygon | EPSG:4283 | 1 | `OBJECTID`, `Descriptio`, `Label`, `SHAPE_Leng`, `SHAPE_Le_1`, `SHAPE_Ar_1`, `Shape_Le_2`, `Shape_Area` | `unusable` |
+| `IOCG_Prospectivity.zip` | `TISA_Investigation_Area` | Polygon | EPSG:4283 | 1 | `OBJECTID`, `Descriptio`, `Label`, `SHAPE_Leng`, `SHAPE_Le_1`, `SHAPE_Ar_1`, `Shape_Le_2`, `Shape_Area` | `reference_boundary` |
 
 ### Inventory Errors (recorded, not added to `layers.yaml`)
 
@@ -22,7 +22,7 @@ Discovered **42 rasters** (32 inputs + 10 GA outputs), **1 vector shapefile** (f
 
 ## 3. Raster Layers & Statistics (windowed read)
 
-| GDB | Layer | Family | Role | Dtype | Nodata | Min | Max | %Zero | Uniq(<=50) | Top-5 Values (%) |
+| GDB | Layer | Family | Role | Dtype | Nodata | Min | Max | %0 | Uniq | Top-5 (%) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `IOCG_Input_Data.gdb` | `D3_norm_int` | `D3` | `feature_candidate` | int32 | `None` | 0 | 1e+03 | 0.4% | >50 | 271.0(1.52%), 290.0(1.14%), 337.0(1.03%), 221.0(0.81%), 177.0(0.76%) |
 | `IOCG_Input_Data.gdb` | `P1_norm_int` | `P1` | `feature_candidate` | int32 | `None` | 0 | 1e+03 | 79.3% | 2 | 0.0(79.28%), 1000.0(20.72%) |
@@ -34,7 +34,7 @@ Discovered **42 rasters** (32 inputs + 10 GA outputs), **1 vector shapefile** (f
 | `IOCG_Input_Data.gdb` | `S3b_norm_int` | `S3` | `feature_candidate` | int32 | `None` | 0 | 1e+03 | 93.3% | 2 | 0.0(93.28%), 1000.0(6.72%) |
 | `IOCG_Input_Data.gdb` | `S4_norm_int` | `S4` | `feature_candidate` | int32 | `None` | 0 | 1e+03 | 99.6% | 2 | 0.0(99.56%), 1000.0(0.44%) |
 | `IOCG_Input_Data.gdb` | `S5_norm_int` | `S5` | `feature_candidate` | int32 | `None` | 0 | 1e+03 | 98.3% | 2 | 0.0(98.3%), 1000.0(1.7%) |
-| `IOCG_Input_Data.gdb` | `T1a_norm_int` | `T1` | `feature_candidate` | int32 | `None` | 0 | 1e+03 | 99.6% | 2 | 0.0(99.56%), 1000.0(0.44%) |
+| `IOCG_Input_Data.gdb` | `T1a_norm_int` | `T1a` | `feature_candidate` | int32 | `None` | 0 | 1e+03 | 99.6% | 2 | 0.0(99.56%), 1000.0(0.44%) |
 | `IOCG_Input_Data.gdb` | `P3_norm_int` | `P3` | `feature_candidate` | int32 | `None` | 0 | 1e+03 | 0.4% | >50 | 359.0(0.43%), 78.0(0.38%), 113.0(0.38%), 129.0(0.38%), 166.0(0.38%) |
 | `IOCG_Input_Data.gdb` | `T1b1_norm_int` | `T1b` | `feature_candidate` | int32 | `None` | 0 | 1e+03 | 97.8% | 2 | 0.0(97.83%), 1000.0(2.17%) |
 | `IOCG_Input_Data.gdb` | `T1b2_norm_int` | `T1b` | `feature_candidate` | int32 | `None` | 0 | 1e+03 | 99.4% | 2 | 0.0(99.44%), 1000.0(0.56%) |

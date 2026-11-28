@@ -69,14 +69,34 @@ class StudyAreaConfig(BaseModel):
     lat_max: float
 
 
+class GridProfile(BaseModel):
+    """Resolution and output directory for a grid profile."""
+
+    cell_size_m: int = Field(gt=0)
+    artifacts_dir: str = "artifacts"
+
+
 class GridConfig(BaseModel):
     """Grid and spatial CV block configuration."""
 
     study_area: StudyAreaConfig
     crs_metric: str = "EPSG:3577"
     crs_source: str = "EPSG:4283"
-    cell_size_m: int = Field(default=5000, gt=0)
+    active_profile: str = "dev"
+    profiles: dict[str, GridProfile] = Field(
+        default_factory=lambda: {
+            "dev": GridProfile(cell_size_m=5000, artifacts_dir="artifacts_dev"),
+            "final": GridProfile(cell_size_m=2000, artifacts_dir="artifacts"),
+        }
+    )
     block_size_m: int = Field(default=100000, ge=50000)
+    min_footprint_coverage: float = Field(default=0.5, gt=0.0, le=1.0)
+    max_deviation_deg: float = Field(default=0.01, gt=0.0)
+
+    @property
+    def cell_size_m(self) -> int:
+        """Cell size in metres for the active profile."""
+        return self.profiles[self.active_profile].cell_size_m
 
     @field_validator("crs_metric")
     @classmethod
@@ -84,6 +104,22 @@ class GridConfig(BaseModel):
         if v.upper() != "EPSG:3577":
             raise ValueError(f"Metric CRS must be EPSG:3577 (Australian Albers), got {v}")
         return v
+
+    @model_validator(mode="after")
+    def _check_profiles_and_block_divisibility(self) -> GridConfig:
+        if self.active_profile not in self.profiles:
+            raise ValueError(
+                f"active_profile '{self.active_profile}' not in profiles: {list(self.profiles)}"
+            )
+        if self.block_size_m < 50000:
+            raise ValueError(f"block_size_m must be >= 50000, got {self.block_size_m}")
+        for pname, prof in self.profiles.items():
+            if self.block_size_m % prof.cell_size_m != 0:
+                raise ValueError(
+                    f"block_size_m ({self.block_size_m}) must be divisible by "
+                    f"profile '{pname}' cell_size_m ({prof.cell_size_m})."
+                )
+        return self
 
 
 class LabelsConfig(BaseModel):
@@ -101,15 +137,13 @@ LayerRole = Literal[
     "ga_baseline_consistent",
     "ga_baseline_output",
     "grid_template",
+    "reference_boundary",
     "possible_leakage",
     "label_source",
     "unusable",
 ]
 MineralComponent = Literal["source", "energy", "pathway", "deposition"]
-
-GA_BASELINE_ROLES: frozenset[str] = frozenset(
-    {"ga_baseline_output", "ga_baseline_comprehensive", "ga_baseline_consistent"}
-)
+EvidenceBasis = Literal["geology_mapping", "geophysics", "crustal_model", ""]
 
 
 class LayerEntry(BaseModel):
@@ -119,7 +153,8 @@ class LayerEntry(BaseModel):
     source_gdb: str = ""
     family: str = ""
     component: MineralComponent | None = None
-    leakage_risk: Literal["low", "possible"] = "low"
+    evidence_basis: EvidenceBasis = ""
+    leakage_risk: Literal["low", "possible", "high"] = "low"
     confidence: Literal["high", "medium", "low"] = "medium"
     reason: str = ""
     notes: str = ""
@@ -136,7 +171,7 @@ class BaselineWeightsConfig(BaseModel):
     """Component weights for the transparent baseline model."""
 
     weights: dict[MineralComponent, float]
-    eps: float = Field(default=0.01, gt=0, lt=1)
+    eps: float = Field(default=0.05, gt=0, lt=1)
 
     @model_validator(mode="after")
     def _check_sum(self) -> BaselineWeightsConfig:
@@ -169,16 +204,29 @@ def _load_yaml(path: Path) -> dict:
     return data or {}
 
 
-def load_config(root: Path | None = None) -> GeoMineConfig:
-    """Load all YAML configs from `<root>/config/`."""
-    paths = PathsConfig(root=root or find_repo_root())
-    assert paths.config_dir is not None
+def load_config(root: Path | None = None, profile: str | None = None) -> GeoMineConfig:
+    """Load all YAML configs from `<root>/config/`, resolving profile artifacts_dir."""
+    root_path = root or find_repo_root()
+    config_dir = Path(os.environ.get("GEOMINE_CONFIG_DIR", root_path / "config"))
+    if not config_dir.is_absolute():
+        config_dir = root_path / config_dir
+
+    grid_data = _load_yaml(config_dir / "grid.yaml")
+    if profile is not None:
+        grid_data["active_profile"] = profile
+    grid_cfg = GridConfig(**grid_data)
+
+    prof_dir = grid_cfg.profiles[grid_cfg.active_profile].artifacts_dir
+    env_art = os.environ.get("GEOMINE_ARTIFACTS_DIR")
+    paths = PathsConfig(
+        root=root_path,
+        config_dir=config_dir,
+        artifacts_dir=Path(env_art) if env_art else (root_path / prof_dir),
+    )
     return GeoMineConfig(
         paths=paths,
-        grid=GridConfig(**_load_yaml(paths.config_dir / "grid.yaml")),
-        labels=LabelsConfig(**_load_yaml(paths.config_dir / "labels.yaml")),
-        layers=LayersConfig(**_load_yaml(paths.config_dir / "layers.yaml")),
-        baseline_weights=BaselineWeightsConfig(
-            **_load_yaml(paths.config_dir / "baseline_weights.yaml")
-        ),
+        grid=grid_cfg,
+        labels=LabelsConfig(**_load_yaml(config_dir / "labels.yaml")),
+        layers=LayersConfig(**_load_yaml(config_dir / "layers.yaml")),
+        baseline_weights=BaselineWeightsConfig(**_load_yaml(config_dir / "baseline_weights.yaml")),
     )

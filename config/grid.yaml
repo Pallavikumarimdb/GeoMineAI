@@ -10,8 +10,22 @@ study_area:
 crs_metric: "EPSG:3577"
 crs_source: "EPSG:4283"
 
-# Grid resolution in metres (5000 for fast dev, 2000 for final run)
-cell_size_m: 5000
+# Active profile ("dev" for 5 km -> artifacts_dev/, "final" for 2 km -> artifacts/)
+active_profile: "dev"
 
-# Spatial cross-validation block size in metres (must be >= 50000, default 100000)
+profiles:
+  dev:
+    cell_size_m: 5000
+    artifacts_dir: "artifacts_dev"
+  final:
+    cell_size_m: 2000
+    artifacts_dir: "artifacts"
+
+# Spatial cross-validation block size in metres (must be >= 50000 and divisible by every profile's cell_size_m)
 block_size_m: 100000
+
+# Minimum Blank_raster coverage fraction for a cell to be inside valid study area
+min_footprint_coverage: 0.5
+
+# Maximum allowed deviation (degrees) between config study_area and raster extents
+max_deviation_deg: 0.01

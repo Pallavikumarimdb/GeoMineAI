@@ -22,6 +22,7 @@ class GridSchema(pa.DataFrameModel):
     lat: Series[float] = pa.Field(ge=-90.0, le=90.0)
     area_m2: Series[float] = pa.Field(gt=0.0)
     block_id: Series[str]
+    footprint_coverage: Series[float] = pa.Field(ge=0.0, le=1.0)
     in_study_area: Series[bool]
 
 

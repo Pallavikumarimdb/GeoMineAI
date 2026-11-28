@@ -22,7 +22,7 @@ def test_propose_layer_role_flags_leakage() -> None:
     )
     entry = propose_layer_role(lyr)
     assert entry.role == "possible_leakage"
-    assert entry.leakage_risk == "possible"
+    assert entry.leakage_risk == "high"
 
 
 def test_propose_layer_role_flags_ga_baselines() -> None:
@@ -46,6 +46,7 @@ def test_propose_layer_role_blank_raster_is_grid_template() -> None:
 
 def test_infer_family() -> None:
     assert infer_family("T1b1_norm_int") == "T1b"
+    assert infer_family("T1a_norm_int") == "T1a"
     assert infer_family("D2d_norm_int") == "D2"
     assert infer_family("P2a_norm_int") == "P2"
     assert infer_family("S3b_norm_int") == "S3"

@@ -16,207 +16,229 @@ layers:
     source_gdb: IOCG_Input_Data.gdb
     family: D3
     component: energy
+    evidence_basis: crustal_model
     leakage_risk: low
     confidence: high
     reason: GA Energy criterion (Mafic intrusive complexes in crust and/or underplates)
-    notes: Unbuffered lithological/geophysical layer; no deposit-tuned thresholds.
+    notes: ''
   P1_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: P1
     component: pathway
+    evidence_basis: geology_mapping
     leakage_risk: possible
     confidence: high
     reason: GA Pathway criterion (Faults; 2.5 km buffer)
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   P2a_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: P2
     component: pathway
+    evidence_basis: crustal_model
     leakage_risk: possible
     confidence: high
     reason: 'GA Pathway criterion (P2a: Crustal domain boundaries; 75 km buffer (hanging
       wall))'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   P2b_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: P2
     component: pathway
+    evidence_basis: crustal_model
     leakage_risk: possible
     confidence: high
     reason: 'GA Pathway criterion (P2b: Crustal domain boundaries; 10 km buffer (footwall))'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   S1b_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: S1
     component: source
+    evidence_basis: geology_mapping
     leakage_risk: low
     confidence: high
     reason: 'GA Source criterion (S1b: Evaporite-bearing rocks; no buffer)'
-    notes: Unbuffered lithological/geophysical layer; no deposit-tuned thresholds.
+    notes: ''
   S2_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: S2
     component: source
+    evidence_basis: geology_mapping
     leakage_risk: possible
     confidence: high
     reason: GA Source criterion (I- and A-type felsic igneous rocks; 5 km buffer)
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   S3a_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: S3
     component: source
+    evidence_basis: geology_mapping
     leakage_risk: possible
     confidence: high
     reason: 'GA Source criterion (S3a: Mafic-ultramafic igneous rocks (abundant);
       5 km buffer)'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   S3b_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: S3
     component: source
+    evidence_basis: geology_mapping
     leakage_risk: possible
     confidence: high
     reason: 'GA Source criterion (S3b: Mafic-ultramafic igneous rocks (minor); 5 km
       buffer)'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   S4_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: S4
     component: source
-    leakage_risk: possible
+    evidence_basis: geology_mapping
+    leakage_risk: high
     confidence: high
     reason: GA Source criterion (Fe-oxide-rich (meta)sedimentary rocks incl. BIF,
       epigenetic ironstones, magnetic rocks, hematitic rocks)
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   S5_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: S5
     component: source
-    leakage_risk: possible
+    evidence_basis: geology_mapping
+    leakage_risk: high
     confidence: high
     reason: GA Source criterion (Na- and Na-Ca regional alteration zones, affecting
       any host rock type including mafic igneous; (20km buffer))
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   T1a_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
-    family: T1
+    family: T1a
     component: deposition
-    leakage_risk: possible
+    evidence_basis: geology_mapping
+    leakage_risk: high
     confidence: high
     reason: 'GA Deposition criterion (T1a: Pre- or syn-IOCG iron oxide-rich rocks)'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   P3_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: P3
     component: pathway
+    evidence_basis: crustal_model
     leakage_risk: low
     confidence: high
     reason: GA Pathway criterion (Lithospheric block boundary zones)
-    notes: Unbuffered lithological/geophysical layer; no deposit-tuned thresholds.
+    notes: ''
   T1b1_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: T1b
     component: deposition
+    evidence_basis: geophysics
     leakage_risk: possible
     confidence: high
     reason: 'GA Deposition criterion (T1b1: Magnetite-rich rocks - magnetic (>0.030
       SI) and dense (>2.80 g/cm))'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   T1b2_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: T1b
     component: deposition
+    evidence_basis: geophysics
     leakage_risk: possible
     confidence: high
     reason: 'GA Deposition criterion (T1b2: Magnetite-rich rocks - magnetic (0.026-0.030
       SI) and dense (>2.80 g/cm))'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   T1b3_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: T1b
     component: deposition
+    evidence_basis: geophysics
     leakage_risk: possible
     confidence: high
     reason: 'GA Deposition criterion (T1b3: Magnetite-rich rocks - magnetic (0.022-0.026
       SI) and dense (>2.80 g/cm))'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   T1b4_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: T1b
     component: deposition
+    evidence_basis: geophysics
     leakage_risk: possible
     confidence: high
     reason: 'GA Deposition criterion (T1b4: Magnetite-rich rocks - magnetic (0.018-0.022SI)
       and dense (>2.80 g/cm))'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   T1c1_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: T1c
     component: deposition
+    evidence_basis: geophysics
     leakage_risk: possible
     confidence: high
     reason: 'GA Deposition criterion (T1c1: Hematite-rich rocks - low magnetic sus.
       (<0.01 SI) and dense (>2.85 g/cm))'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   T1c2_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: T1c
     component: deposition
+    evidence_basis: geophysics
     leakage_risk: possible
     confidence: high
     reason: 'GA Deposition criterion (T1c2: Hematite-rich rocks - low magnetic sus.
       (<0.01 SI) and dense (2.84-2.85g/cm))'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   T1c3_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: T1c
     component: deposition
+    evidence_basis: geophysics
     leakage_risk: possible
     confidence: high
     reason: 'GA Deposition criterion (T1c3: Hematite-rich rocks - low magnetic sus.
       (<0.01 SI) and dense (2.83-2.84 g/cm))'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   T1c4_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: T1c
     component: deposition
+    evidence_basis: geophysics
     leakage_risk: possible
     confidence: high
     reason: GA Deposition criterion (T1c4 Hematite-rich rocks - low magnetic sus.
       (<0.01 SI) and dense (2.82-2.83 g/cm))
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   T3_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: T3
     component: deposition
-    leakage_risk: possible
+    evidence_basis: geology_mapping
+    leakage_risk: high
     confidence: high
     reason: GA Deposition criterion (Potassic alteration (K-feldspar, biotite, sericite))
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   Blank_raster:
     role: grid_template
     source_gdb: IOCG_Input_Data.gdb
     family: footprint_mask
+    evidence_basis: ''
     leakage_risk: low
     confidence: high
     reason: Constant=1 footprint_mask / grid_template in IOCG_Input_Data.gdb.
@@ -227,184 +249,205 @@ layers:
     source_gdb: IOCG_Input_Data.gdb
     family: D1
     component: energy
+    evidence_basis: geology_mapping
     leakage_risk: possible
     confidence: high
     reason: 'GA Energy criterion (D1a: A- and high-temperature I-type felsic intrusive
       and volcanic rocks; 10 km buffer)'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   T2_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: T2
     component: deposition
+    evidence_basis: geophysics
     leakage_risk: possible
     confidence: high
     reason: GA Deposition criterion (Spatial intersection between T1c hematite and
       T1b magnetite projected areas, each buffered 500 m)
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   S6_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: S6
     component: source
+    evidence_basis: geophysics
     leakage_risk: low
     confidence: high
     reason: GA Source criterion (Metasomatised lithospheric mantle)
-    notes: Unbuffered lithological/geophysical layer; no deposit-tuned thresholds.
+    notes: ''
   P4_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: P4
     component: pathway
+    evidence_basis: geophysics
     leakage_risk: low
     confidence: high
     reason: GA Pathway criterion (Fluid and/or melt pathways mapped by high-conductivity
       zones in crust)
-    notes: Unbuffered lithological/geophysical layer; no deposit-tuned thresholds.
+    notes: ''
   D1b_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: D1
     component: energy
+    evidence_basis: geology_mapping
     leakage_risk: possible
     confidence: high
     reason: 'GA Energy criterion (D1b: A- and high-temp I-type felsic intrusive and
       volcanic rocks; 30 km buffer)'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   D1c_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: D1
     component: energy
+    evidence_basis: geology_mapping
     leakage_risk: possible
     confidence: high
     reason: GA Energy criterion (D1c Other I-type intrusive (10 km Buffer))
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   D2a_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: D2
     component: energy
+    evidence_basis: geology_mapping
     leakage_risk: possible
     confidence: high
     reason: 'GA Energy criterion (D2a: Mafic-ultramafic intrusive and extrusive igneous
       rocks (abundant); 10 km buffer)'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   D2b_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: D2
     component: energy
+    evidence_basis: geology_mapping
     leakage_risk: possible
     confidence: high
     reason: 'GA Energy criterion (D2b: Mafic-ultramafic intrusive and extrusive igneous
       rocks (minor); 10 km buffer)'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   D2c_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: D2
     component: energy
+    evidence_basis: geology_mapping
     leakage_risk: possible
     confidence: high
     reason: 'GA Energy criterion (D2c: Mafic-ultramafic intrusive and extrusive igneous
       rocks (abundant); 30 km buffer)'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   D2d_norm_int:
     role: feature_candidate
     source_gdb: IOCG_Input_Data.gdb
     family: D2
     component: energy
+    evidence_basis: geology_mapping
     leakage_risk: possible
     confidence: high
     reason: 'GA Energy criterion (D2d: Mafic-ultramafic intrusive and extrusive igneous
       rocks (minor); 30 km buffer)'
-    notes: Buffer distance or inversion cutoff subjectively chosen by GA team.
+    notes: ''
   IOCG_Final:
     role: ga_baseline_comprehensive
     source_gdb: IOCG_Prospectivity.gdb
     family: IOCG_Final
+    evidence_basis: ''
     leakage_risk: possible
     confidence: high
     reason: GA Comprehensive assessment output (comparison baseline only).
-    notes: Includes outcrop-reliant geological criteria + subjective GA weights.
+    notes: ''
   IOCG_C_T_norm:
     role: ga_baseline_consistent
     source_gdb: IOCG_Prospectivity.gdb
     family: IOCG_C
+    evidence_basis: ''
     leakage_risk: possible
     confidence: high
     reason: GA Coverage/Consistent assessment output (comparison baseline only).
-    notes: Uses only consistently-mapped (mostly geophysical) criteria + GA weights.
+    notes: ''
   IOCG_Final_S_norm:
     role: ga_baseline_comprehensive
     source_gdb: IOCG_Prospectivity.gdb
     family: IOCG_Final
+    evidence_basis: ''
     leakage_risk: possible
     confidence: high
     reason: GA Comprehensive assessment output (comparison baseline only).
-    notes: Includes outcrop-reliant geological criteria + subjective GA weights.
+    notes: ''
   IOCG_Final_D_norm:
     role: ga_baseline_comprehensive
     source_gdb: IOCG_Prospectivity.gdb
     family: IOCG_Final
+    evidence_basis: ''
     leakage_risk: possible
     confidence: high
     reason: GA Comprehensive assessment output (comparison baseline only).
-    notes: Includes outcrop-reliant geological criteria + subjective GA weights.
+    notes: ''
   IOCG_Final_P_norm:
     role: ga_baseline_comprehensive
     source_gdb: IOCG_Prospectivity.gdb
     family: IOCG_Final
+    evidence_basis: ''
     leakage_risk: possible
     confidence: high
     reason: GA Comprehensive assessment output (comparison baseline only).
-    notes: Includes outcrop-reliant geological criteria + subjective GA weights.
+    notes: ''
   IOCG_Final_T_norm:
     role: ga_baseline_comprehensive
     source_gdb: IOCG_Prospectivity.gdb
     family: IOCG_Final
+    evidence_basis: ''
     leakage_risk: possible
     confidence: high
     reason: GA Comprehensive assessment output (comparison baseline only).
-    notes: Includes outcrop-reliant geological criteria + subjective GA weights.
+    notes: ''
   IOCG_C:
     role: ga_baseline_consistent
     source_gdb: IOCG_Prospectivity.gdb
     family: IOCG_C
+    evidence_basis: ''
     leakage_risk: possible
     confidence: high
     reason: GA Coverage/Consistent assessment output (comparison baseline only).
-    notes: Uses only consistently-mapped (mostly geophysical) criteria + GA weights.
+    notes: ''
   IOCG_C_S_norm:
     role: ga_baseline_consistent
     source_gdb: IOCG_Prospectivity.gdb
     family: IOCG_C
+    evidence_basis: ''
     leakage_risk: possible
     confidence: high
     reason: GA Coverage/Consistent assessment output (comparison baseline only).
-    notes: Uses only consistently-mapped (mostly geophysical) criteria + GA weights.
+    notes: ''
   IOCG_C_D_norm:
     role: ga_baseline_consistent
     source_gdb: IOCG_Prospectivity.gdb
     family: IOCG_C
+    evidence_basis: ''
     leakage_risk: possible
     confidence: high
     reason: GA Coverage/Consistent assessment output (comparison baseline only).
-    notes: Uses only consistently-mapped (mostly geophysical) criteria + GA weights.
+    notes: ''
   IOCG_C_P_norm:
     role: ga_baseline_consistent
     source_gdb: IOCG_Prospectivity.gdb
     family: IOCG_C
+    evidence_basis: ''
     leakage_risk: possible
     confidence: high
     reason: GA Coverage/Consistent assessment output (comparison baseline only).
-    notes: Uses only consistently-mapped (mostly geophysical) criteria + GA weights.
+    notes: ''
   TISA_Investigation_Area:
-    role: unusable
+    role: reference_boundary
     source_gdb: IOCG_Prospectivity.zip
     family: boundary
+    evidence_basis: ''
     leakage_risk: low
     confidence: high
     reason: Study area focus polygon (Minerals FutureX); reference boundary only.
-    notes: Read from IOCG_Prospectivity.zip shapefile due to .cdf in GDB.
+    notes: Area 445,707 km2 (58.2% of Blank_raster footprint); read from zip.

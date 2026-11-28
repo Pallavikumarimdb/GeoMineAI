@@ -15,26 +15,15 @@ from geomine.config import LayerEntry, load_config
 from geomine.io.download import find_all_gdb_paths
 from geomine.io.gdb import LayerMetadata, inspect_all_gdb_layers, inspect_zip_shapefiles
 
-# Layers whose buffers, thresholds, cutoffs, or ironstone/alteration mapping
-# may reflect expert calibration or known deposit distributions.
-_SUBJECTIVE_TUNED_LAYERS = frozenset(
+_HIGH_LEAKAGE_LAYERS = frozenset({"s4", "s5", "t1a", "t3"})
+_POSSIBLE_LEAKAGE_LAYERS = frozenset(
     {
-        "s2",
-        "s3a",
-        "s3b",
-        "s4",
-        "s5",
-        "d1a",
-        "d1b",
-        "d1c",
-        "d2a",
-        "d2b",
-        "d2c",
-        "d2d",
         "p1",
         "p2a",
         "p2b",
-        "t1a",
+        "s2",
+        "s3a",
+        "s3b",
         "t1b1",
         "t1b2",
         "t1b3",
@@ -44,9 +33,48 @@ _SUBJECTIVE_TUNED_LAYERS = frozenset(
         "t1c3",
         "t1c4",
         "t2",
-        "t3",
+        "d1a",
+        "d1b",
+        "d1c",
+        "d2a",
+        "d2b",
+        "d2c",
+        "d2d",
     }
 )
+_EVIDENCE_BASIS: dict[str, str] = {
+    "s1b": "geology_mapping",
+    "s2": "geology_mapping",
+    "s3a": "geology_mapping",
+    "s3b": "geology_mapping",
+    "s4": "geology_mapping",
+    "s5": "geology_mapping",
+    "s6": "geophysics",
+    "d1a": "geology_mapping",
+    "d1b": "geology_mapping",
+    "d1c": "geology_mapping",
+    "d2a": "geology_mapping",
+    "d2b": "geology_mapping",
+    "d2c": "geology_mapping",
+    "d2d": "geology_mapping",
+    "d3": "crustal_model",
+    "p1": "geology_mapping",
+    "p2a": "crustal_model",
+    "p2b": "crustal_model",
+    "p3": "crustal_model",
+    "p4": "geophysics",
+    "t1a": "geology_mapping",
+    "t1b1": "geophysics",
+    "t1b2": "geophysics",
+    "t1b3": "geophysics",
+    "t1b4": "geophysics",
+    "t1c1": "geophysics",
+    "t1c2": "geophysics",
+    "t1c3": "geophysics",
+    "t1c4": "geophysics",
+    "t2": "geophysics",
+    "t3": "geology_mapping",
+}
 
 
 def load_criteria_table(raw_dir: Path) -> list[dict[str, str]]:
@@ -71,8 +99,10 @@ def load_criteria_table(raw_dir: Path) -> list[dict[str, str]]:
 
 
 def infer_family(layer_name: str) -> str:
-    """Map a layer name to its mineral-system criterion family (e.g. T1b1 -> T1b)."""
+    """Map a layer name to its mineral-system criterion family (e.g. T1b1 -> T1b, T1a -> T1a)."""
     code = layer_name.removesuffix("_norm_int")
+    if code.lower() == "t1a":
+        return "T1a"
     m = re.match(r"^(T1[bc])\d+$", code, flags=re.IGNORECASE)
     if m:
         return m.group(1)
@@ -135,13 +165,13 @@ def propose_layer_role(
 
     if layer.name == "TISA_Investigation_Area":
         return LayerEntry(
-            role="unusable",
+            role="reference_boundary",
             source_gdb=source_gdb,
             family="boundary",
             leakage_risk="low",
             confidence="high",
             reason="Study area focus polygon (Minerals FutureX); reference boundary only.",
-            notes="Read from IOCG_Prospectivity.zip shapefile due to .cdf in GDB.",
+            notes="Area 445,707 km2 (58.2% of Blank_raster footprint); read from zip.",
         )
 
     leakage_terms = ("deposit", "occurrence", "minocc", "prospect", "mine", "training")
@@ -150,7 +180,7 @@ def propose_layer_role(
             role="possible_leakage",
             source_gdb=source_gdb,
             family=family,
-            leakage_risk="possible",
+            leakage_risk="high",
             confidence="high",
             reason="References deposits/occurrences/training; exclude to prevent leakage.",
         )
@@ -163,7 +193,6 @@ def propose_layer_role(
             leakage_risk="possible",
             confidence="high",
             reason="GA Comprehensive assessment output (comparison baseline only).",
-            notes="Includes outcrop-reliant geological criteria + subjective GA weights.",
         )
 
     if name_l.startswith("iocg_c"):
@@ -174,18 +203,18 @@ def propose_layer_role(
             leakage_risk="possible",
             confidence="high",
             reason="GA Coverage/Consistent assessment output (comparison baseline only).",
-            notes="Uses only consistently-mapped (mostly geophysical) criteria + GA weights.",
         )
 
     code = name_l.removesuffix("_norm_int")
     desc = criteria_desc.get(code, "")
     desc_suffix = f" ({desc})" if desc else ""
-    leak_risk = "possible" if code in _SUBJECTIVE_TUNED_LAYERS else "low"
-    notes = (
-        "Buffer distance or inversion cutoff subjectively chosen by GA team."
-        if leak_risk == "possible"
-        else "Unbuffered lithological/geophysical layer; no deposit-tuned thresholds."
-    )
+    if code in _HIGH_LEAKAGE_LAYERS:
+        leak_risk = "high"
+    elif code in _POSSIBLE_LEAKAGE_LAYERS:
+        leak_risk = "possible"
+    else:
+        leak_risk = "low"
+    ev_basis = _EVIDENCE_BASIS.get(code, "")
 
     comp_map = {"s": "source", "d": "energy", "p": "pathway", "t": "deposition"}
     comp = comp_map.get(code[:1])
@@ -195,10 +224,10 @@ def propose_layer_role(
             source_gdb=source_gdb,
             family=family,
             component=comp,  # type: ignore[arg-type]
+            evidence_basis=ev_basis,  # type: ignore[arg-type]
             leakage_risk=leak_risk,  # type: ignore[arg-type]
             confidence="high",
             reason=f"GA {comp.title()} criterion{desc_suffix}",
-            notes=notes,
         )
 
     return LayerEntry(

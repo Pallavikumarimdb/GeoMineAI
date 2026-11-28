@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import pandas as pd
 
-from geomine.config import GA_BASELINE_ROLES, LayersConfig
+from geomine.config import LayersConfig
+
+
+def is_ga_baseline_role(role: str) -> bool:
+    """Return True for any GA baseline role (matches prefix `ga_baseline`)."""
+    return role.startswith("ga_baseline")
 
 
 def assert_no_ga_baseline_columns(
@@ -13,7 +18,7 @@ def assert_no_ga_baseline_columns(
 ) -> None:
     """Fail if any GA baseline output layer appears as a feature column."""
     ga_layers = {
-        name.lower() for name, entry in layers_cfg.layers.items() if entry.role in GA_BASELINE_ROLES
+        name.lower() for name, entry in layers_cfg.layers.items() if is_ga_baseline_role(entry.role)
     }
     for col in feature_columns:
         col_lower = col.lower()
@@ -25,8 +30,8 @@ def assert_no_ga_baseline_columns(
 
 
 def assert_layer_sources(layers_cfg: LayersConfig) -> None:
-    """Enforce that feature candidates come only from IOCG_Input_Data.gdb and
-    GA baseline outputs come only from IOCG_Prospectivity.gdb.
+    """Enforce provenance: feature_candidate -> IOCG_Input_Data.gdb only;
+    ga_baseline* -> IOCG_Prospectivity.gdb only.
     """
     for name, entry in layers_cfg.layers.items():
         if entry.role == "feature_candidate" and entry.source_gdb != "IOCG_Input_Data.gdb":
@@ -34,7 +39,7 @@ def assert_layer_sources(layers_cfg: LayersConfig) -> None:
                 f"Layer '{name}' has role 'feature_candidate' but source_gdb='{entry.source_gdb}' "
                 "(must be 'IOCG_Input_Data.gdb')."
             )
-        if entry.role in GA_BASELINE_ROLES and entry.source_gdb != "IOCG_Prospectivity.gdb":
+        if is_ga_baseline_role(entry.role) and entry.source_gdb != "IOCG_Prospectivity.gdb":
             raise ValueError(
                 f"Layer '{name}' has GA baseline role '{entry.role}' but "
                 f"source_gdb='{entry.source_gdb}' (must be 'IOCG_Prospectivity.gdb')."

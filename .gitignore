@@ -10,6 +10,7 @@ __pycache__/
 # Data & Artifacts (hard rule: no large data files in git)
 data/
 artifacts/
+artifacts_dev/
 
 # Environment & OS
 .env

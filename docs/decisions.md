@@ -17,11 +17,23 @@ In Phase 1, `rasterio` opened all 32 rasters in `IOCG_Input_Data.gdb` and all 10
 1. `IOCG_Input_Data.gdb` contains **only 32 rasters** and zero vector layers (confirmed by `Metadata Statement180920.docx` and `IOCG_Input_Data.zip`, which has 32 TIFFs and 0 shapefiles); when OGR finds no vector layers in a `.gdb` directory, it falls through and tries to open the directory as a file (`EACCES`).
 2. `IOCG_Prospectivity.gdb` contains 1 vector layer (`TISA_Investigation_Area`) stored with Esri's proprietary `.cdf` compression (`a00000040.gdbtable.cdf`), which `OpenFileGDB` cannot read. We read the identical `TISA_Investigation_Area.shp` directly from `IOCG_Prospectivity.zip` via `/vsizip/`.
 
-## 3. Leakage Risk in Pre-Processed GA Input Layers (`leakage_risk: possible`)
-Scanning `Metadata Statement180920.docx` and `IOCG Assessment Criteria Table.xlsx` found **no** direct deposit/occurrence point layers in either GDB. However, `Metadata Statement180920.docx` (Lineage) states:
+## 3. Leakage Risk in Pre-Processed GA Input Layers
+Scanning `Metadata Statement180920.docx` and `IOCG Assessment Criteria Table.xlsx` found **no** direct deposit/occurrence point layers in either GDB. `Metadata Statement180920.docx` (*Lineage*) states:
 > *"Derivative products of the input datasets were developed for the assessment (e.g. buffered zones). Decisions concerning the development of these derivatives, such as the selection of buffer distances and assignment of cut-off values, were made subjectively based on the scientific judgement of the assessment team."*
 
-Accordingly, layers with pre-selected buffer distances (`S2`, `S3a/b`, `S5`, `D1a-c`, `D2a-d`, `P1`, `P2a/b`, `T2`) or 3D inversion susceptibility/density cutoffs (`T1b1-4`, `T1c1-4`) are flagged `leakage_risk: possible` in `config/layers.yaml` because expert-chosen buffers/cutoffs may implicitly reflect knowledge of known deposit distributions. Unbuffered geological/geophysical layers (`S1b`, `S4`, `S6`, `D3`, `P3`, `P4`, `T1a`, `T3`) are flagged `leakage_risk: low`.
+Because `Metadata Statement180920.docx` does **not** state that known deposits were used to tune buffers/thresholds, we assign three risk tiers in `config/layers.yaml`:
+- `high`: `S4`, `S5`, `T1a`, `T3` (ironstone / epigenetic alteration mapping closely tied to known mineralised districts).
+- `possible`: buffered or cutoff-defined layers (`P1`, `P2a/b`, `S2`, `S3a/b`, `T1b*`, `T1c*`, `T2`, `D1a–c`, `D2a–d`).
+- `low`: unbuffered regional/crustal/geophysical layers (`D3`, `S1b`, `P3`, `S6`, `P4`).
 
-## 4. Family-Level Feature Aggregation (Phase 3 Design)
-Multi-tier criterion families (`S3`, `D1`, `D2`, `P2`, `T1b`, `T1c`) are aggregated at the **family level** (per-cell max across tiers within a family, yielding ~19 family-level features) so that no mineral-system component is dominated by a single multi-tier criterion. Verification on the raw rasters showed `T1b` and `T1c` are virtually mutually exclusive (<0.001% overlap), `P2` is nearly mutually exclusive (0.6% overlap), and `S3`, `D1`, `D2` overlap across buffer/abundance tiers.
+## 4. Shared Inputs Between `IOCG_C` and GeoMine Features
+Per-pixel correlation confirmed that GA's consistent map (`IOCG_C*`) directly uses `IOCG_Input_Data.gdb` layers:
+- `IOCG_C_D_norm == D3_norm_int / 1000` (`corr = 1.000000`, `max_abs_diff = 0.0`)
+- `IOCG_C_S_norm ≈ S6_norm_int / 1000` (`corr = 0.997814`)
+- `IOCG_C_P_norm` combines `P2a`, `P2b`, `P3`, `P4`; `IOCG_C_T_norm` combines `T1b*`, `T1c*`, `T2`.
+Thus, comparing GeoMine against `IOCG_C` evaluates **feature weighting and combination**, not independent input data.
+
+## 5. Family-Level Aggregation, Baseline Membership & Ablations
+- **Multi-tier families**: `T1b` and `T1c` are virtually mutually exclusive (<0.001% overlap) and `P2` is nearly exclusive (0.6% overlap); `S3`, `D1`, `D2` overlap across buffer/abundance tiers. Exclusive families use sum of coverage fractions clipped to `[0, 1]`; nested/overlapping families use `max`.
+- **Baseline membership (Phase 4)**: Uses the `0..1` coverage fraction directly rather than percentile rank (since binary rasters are up to 99.8% zeros, percentile ranks would collapse to ties), with geometric-mean floor `eps = 0.05` (so one absent component reduces rather than zeros out the score).
+- **Phase 5 ablations**: (a) all 18 families, (b) without `leakage_risk=high` families (`S4, S5, T1a, T3`), (c) logistic regression on `leakage_risk=low` families only.

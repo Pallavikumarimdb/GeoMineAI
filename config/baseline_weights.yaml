@@ -8,4 +8,4 @@ weights:
   deposition: 0.25
 
 # Floor for component scores before taking log in weighted geometric mean
-eps: 0.01
+eps: 0.05

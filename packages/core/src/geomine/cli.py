@@ -34,19 +34,23 @@ def inventory(
 @app.command()
 def grid(
     force: bool = typer.Option(False, "--force", help="Rebuild grid even if cached."),
+    profile: str | None = typer.Option(None, "--profile", help="Grid profile: dev or final."),
 ) -> None:
     """Build regular EPSG:3577 grid and spatial CV blocks."""
-    typer.echo("Phase 2: `geomine grid` not yet implemented.")
-    raise typer.Exit(code=1)
+    from geomine.grid import run_grid
+
+    run_grid(force=force, profile=profile)
 
 
 @app.command()
 def labels(
     force: bool = typer.Option(False, "--force", help="Rebuild labels even if cached."),
+    profile: str | None = typer.Option(None, "--profile", help="Grid profile: dev or final."),
 ) -> None:
     """Filter IOCG deposits and snap to grid cells."""
-    typer.echo("Phase 2: `geomine labels` not yet implemented.")
-    raise typer.Exit(code=1)
+    from geomine.labels import run_labels
+
+    run_labels(force=force, profile=profile)
 
 
 @app.command()
