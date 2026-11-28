@@ -170,9 +170,14 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
         "## 1. Pooled Spatial Block CV Summary (Headline)",
         "",
         f"Evaluated on pooled within-fold percentile ranks across 5 `100 km` spatial blocks "
-        f"(`n = {n_dep}` positive cells, `2000` deposit-bootstrap resamples for 95% CIs). "
+        f"(`n = {n_dep}` positive cells in `8` positive blocks, `2000` bootstrap resamples). "
         "Folds are stratified by positive count per block, which uses deposit labels for fold "
         "assignment only (never for features, scaling, imputation, or model fitting).",
+        "",
+        "Both **deposit-level** and **block-level cluster** bootstrap 95% CIs are reported below. "
+        "**Block-level CIs are the more honest uncertainty estimate** because deposits within the "
+        "same `100 km` block are spatially clustered (effective sample size is 8 blocks, not 25 "
+        "independent deposits).",
         "",
         f"**CI overlap note**: {_ci_overlap_note(summary_df)}",
         "",
@@ -183,17 +188,18 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
         "- Equal baseline weights (`0.25` each) were set in `config/baseline_weights.yaml` "
         "before any evaluation (initial scaffold commit `d022ea8`).",
         "",
-        "| Model | AUC [95% CI] | Capture@5% [95% CI] | "
-        "Capture@10% [95% CI] | Capture@20% [95% CI] |",
-        "|---|---:|---:|---:|---:|",
+        "| Model | AUC | Deposit 95% CI | Block 95% CI | Cap@5% [Block CI] | "
+        "Cap@10% [Block CI] | Cap@20% [Block CI] |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for _, r in summary_df.iterrows():
-        c5 = f"{r['capture_5'] * 100:.1f}% [{r['capture_5_ci_low'] * 100:.1f}, {r['capture_5_ci_high'] * 100:.1f}]"  # noqa: E501
-        c10 = f"{r['capture_10'] * 100:.1f}% [{r['capture_10_ci_low'] * 100:.1f}, {r['capture_10_ci_high'] * 100:.1f}]"  # noqa: E501
-        c20 = f"{r['capture_20'] * 100:.1f}% [{r['capture_20_ci_low'] * 100:.1f}, {r['capture_20_ci_high'] * 100:.1f}]"  # noqa: E501
+        dep_ci = f"[{r['auc_ci_low']:.3f}, {r['auc_ci_high']:.3f}]"
+        blk_ci = f"[{r['block_auc_ci_low']:.3f}, {r['block_auc_ci_high']:.3f}]"
+        c5 = f"{r['capture_5'] * 100:.1f}% [{r['block_capture_5_ci_low'] * 100:.1f}, {r['block_capture_5_ci_high'] * 100:.1f}]"  # noqa: E501
+        c10 = f"{r['capture_10'] * 100:.1f}% [{r['block_capture_10_ci_low'] * 100:.1f}, {r['block_capture_10_ci_high'] * 100:.1f}]"  # noqa: E501
+        c20 = f"{r['capture_20'] * 100:.1f}% [{r['block_capture_20_ci_low'] * 100:.1f}, {r['block_capture_20_ci_high'] * 100:.1f}]"  # noqa: E501
         lines.append(
-            f"| `{r['model']}` | {r['auc']:.3f} [{r['auc_ci_low']:.3f}, {r['auc_ci_high']:.3f}] "
-            f"| {c5} | {c10} | {c20} |"
+            f"| `{r['model']}` | {r['auc']:.3f} | {dep_ci} | {blk_ci} | {c5} | {c10} | {c20} |"
         )
 
     # Repeat-to-repeat variation
@@ -290,6 +296,113 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
             f"`{f['block_id']}` | {f['baseline_pct']:.1f}% | {f['lr_pct']:.1f}% | "
             f"`{f['coverage_flag']}` | {f['active_families']} |"
         )
+
+    # 7. Buffered spatial CV (50 km exclusion) & cross-block <=20 km pairs
+    buf_path = art_dir / "cv_buffered.parquet"
+    pairs_path = art_dir / "cross_block_pairs.parquet"
+    if buf_path.exists():
+        buf_df = pd.read_parquet(buf_path).set_index("model")
+        unbuf_df = summary_df.set_index("model")
+        n_skip = (
+            int(buf_df["n_skipped_folds"].iloc[0]) if "n_skipped_folds" in buf_df.columns else 0
+        )
+        n_buf_dep = int(buf_df["n_deposits"].iloc[0]) if len(buf_df) else 0
+        lines.extend(
+            [
+                "",
+                "## 7. Buffered Spatial CV (50 km Exclusion) vs Unbuffered (100 km Blocks)",
+                "",
+                f"Folds skipped because 50 km buffer removed all training positives: **{n_skip}** "
+                f"(remaining held-out deposits evaluated: **{n_buf_dep}**).",
+                "",
+                "| Model | Unbuffered AUC [Block CI] | 50 km Buffered AUC [Block CI] | "
+                "Unbuf Cap@10% | Buffered Cap@10% |",
+                "|---|---:|---:|---:|---:|",
+            ]
+        )
+        for model in unbuf_df.index:
+            u = unbuf_df.loc[model]
+            b = buf_df.loc[model]
+            lines.append(
+                f"| `{model}` | {u['auc']:.3f} [{u['block_auc_ci_low']:.3f}, "
+                f"{u['block_auc_ci_high']:.3f}] | {b['auc']:.3f} "
+                f"[{b['block_auc_ci_low']:.3f}, {b['block_auc_ci_high']:.3f}] | "
+                f"{u['capture_10'] * 100:.1f}% | {b['capture_10'] * 100:.1f}% |"
+            )
+    if pairs_path.exists():
+        pairs_df = pd.read_parquet(pairs_path)
+        n_diff_fold = int((~pairs_df["same_fold"]).sum()) if len(pairs_df) else 0
+        lines.extend(
+            [
+                "",
+                f"Cross-block positive pairs `<= 20 km` apart: **{len(pairs_df)}** "
+                f"(assigned to **different** folds in Repeat 0: **{n_diff_fold}**).",
+            ]
+        )
+
+    # 8. Leave-One-District-Out (LODO)
+    lodo_path = art_dir / "cv_lodo.parquet"
+    if lodo_path.exists():
+        lodo_df = pd.read_parquet(lodo_path)
+        lines.extend(
+            [
+                "",
+                "## 8. Leave-One-District-Out Transfer (Extra, Clearly Labelled)",
+                "",
+                "Train on Tennant Creek (`lon < 137`, 15 positives) -> test Cloncurry-Mount Isa "
+                "(10 positives), and reverse, with `4` positive blocks per test district:",
+                "",
+                "| Transfer | Model | AUC [Block 95% CI] | Cap@5% | Cap@10% | Cap@20% |",
+                "|---|---|---:|---:|---:|---:|",
+            ]
+        )
+        for _, r in lodo_df.iterrows():
+            lines.append(
+                f"| {r['transfer']} | `{r['model']}` | {r['auc']:.3f} "
+                f"[{r['block_auc_ci_low']:.3f}, {r['block_auc_ci_high']:.3f}] | "
+                f"{r['capture_5'] * 100:.1f}% | {r['capture_10'] * 100:.1f}% | "
+                f"{r['capture_20'] * 100:.1f}% |"
+            )
+
+    # 9. Per-district metrics
+    pd_path = art_dir / "cv_per_district.parquet"
+    if pd_path.exists():
+        pd_df = pd.read_parquet(pd_path)
+        lines.extend(
+            [
+                "",
+                "## 9. Per-District Held-Out Metrics (Repeat 0 Spatial CV)",
+                "",
+                "| District | Model | n_dep | AUC [Block 95% CI] | Cap@5% | Cap@10% | Cap@20% |",
+                "|---|---|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for _, r in pd_df.iterrows():
+            lines.append(
+                f"| {r['district']} | `{r['model']}` | {int(r['n_deposits'])} | "
+                f"{r['auc']:.3f} [{r['block_auc_ci_low']:.3f}, {r['block_auc_ci_high']:.3f}] | "
+                f"{r['capture_5'] * 100:.1f}% | {r['capture_10'] * 100:.1f}% | "
+                f"{r['capture_20'] * 100:.1f}% |"
+            )
+
+    # 10. Plain-language scope paragraph
+    lines.extend(
+        [
+            "",
+            "## 10. What 25 Positives in 2 Districts Can and Cannot Support",
+            "",
+            "With only 25 positive grid cells concentrated in 8 spatial blocks across two "
+            "mineralised districts (Tennant Creek and Cloncurry-Mount Isa), this prototype can "
+            "test whether broad mineral-system proxies rank known IOCG districts above the "
+            "regional background and can expose obvious overfitting (such as `all_families` "
+            "collapsing on sparse alteration layers in Fold 4). It **cannot** reliably "
+            "distinguish small AUC differences between top-performing models (all top 95% "
+            "block-bootstrap CIs overlap), cannot support fine-grained feature selection or "
+            "hyperparameter tuning, and cannot guarantee transferability to greenfield areas "
+            "outside these two well-mapped districts—especially because unlabelled cells "
+            "include both true barren ground and undiscovered deposits.",
+        ]
+    )
 
     out_path = cfg.paths.docs_dir / "validation.md"
     out_path.parent.mkdir(parents=True, exist_ok=True)

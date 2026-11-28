@@ -2,7 +2,9 @@
 
 ## 1. Pooled Spatial Block CV Summary (Headline)
 
-Evaluated on pooled within-fold percentile ranks across 5 `100 km` spatial blocks (`n = 25` positive cells, `2000` deposit-bootstrap resamples for 95% CIs). Folds are stratified by positive count per block, which uses deposit labels for fold assignment only (never for features, scaling, imputation, or model fitting).
+Evaluated on pooled within-fold percentile ranks across 5 `100 km` spatial blocks (`n = 25` positive cells in `8` positive blocks, `2000` bootstrap resamples). Folds are stratified by positive count per block, which uses deposit labels for fold assignment only (never for features, scaling, imputation, or model fitting).
+
+Both **deposit-level** and **block-level cluster** bootstrap 95% CIs are reported below. **Block-level CIs are the more honest uncertainty estimate** because deposits within the same `100 km` block are spatially clustered (effective sample size is 8 blocks, not 25 independent deposits).
 
 **CI overlap note**: All top models' 95% deposit-bootstrap AUC CIs overlap (e.g. `no_high_risk` [0.905, 0.957] vs `baseline` [0.822, 0.957]); no winner is declared.
 
@@ -11,14 +13,14 @@ Evaluated on pooled within-fold percentile ranks across 5 `100 km` spatial block
 - GA's `IOCG_C` shares direct input layers (`D3`, `S6`) with our features.
 - Equal baseline weights (`0.25` each) were set in `config/baseline_weights.yaml` before any evaluation (initial scaffold commit `d022ea8`).
 
-| Model | AUC [95% CI] | Capture@5% [95% CI] | Capture@10% [95% CI] | Capture@20% [95% CI] |
-|---|---:|---:|---:|---:|
-| `no_high_risk` | 0.933 [0.905, 0.957] | 52.0% [32.0, 72.0] | 68.0% [52.0, 84.0] | 96.0% [88.0, 100.0] |
-| `baseline` | 0.898 [0.822, 0.957] | 52.0% [32.0, 72.0] | 80.0% [64.0, 96.0] | 84.0% [68.0, 96.0] |
-| `all_families` | 0.894 [0.795, 0.969] | 64.0% [44.0, 84.0] | 76.0% [60.0, 92.0] | 88.0% [75.9, 100.0] |
-| `ga_comprehensive` | 0.875 [0.798, 0.935] | 40.0% [24.0, 60.0] | 60.0% [40.0, 80.0] | 80.0% [64.0, 96.0] |
-| `ga_consistent` | 0.779 [0.705, 0.843] | 32.0% [16.0, 48.1] | 36.0% [16.0, 56.0] | 36.0% [16.0, 56.0] |
-| `low_risk_only` | 0.749 [0.717, 0.782] | 0.0% [0.0, 0.0] | 4.0% [0.0, 12.0] | 44.0% [24.0, 64.0] |
+| Model | AUC | Deposit 95% CI | Block 95% CI | Cap@5% [Block CI] | Cap@10% [Block CI] | Cap@20% [Block CI] |
+|---|---:|---:|---:|---:|---:|---:|
+| `no_high_risk` | 0.933 | [0.905, 0.957] | [0.884, 0.959] | 52.0% [25.0, 67.9] | 68.0% [37.5, 87.5] | 96.0% [85.0, 100.0] |
+| `baseline` | 0.898 | [0.822, 0.957] | [0.792, 0.965] | 52.0% [5.0, 85.3] | 80.0% [52.4, 95.7] | 84.0% [56.2, 100.0] |
+| `all_families` | 0.894 | [0.795, 0.969] | [0.729, 0.969] | 64.0% [30.0, 83.3] | 76.0% [47.1, 93.6] | 88.0% [68.2, 100.0] |
+| `ga_comprehensive` | 0.875 | [0.798, 0.935] | [0.766, 0.948] | 40.0% [5.0, 64.7] | 60.0% [15.8, 91.4] | 80.0% [52.4, 95.7] |
+| `ga_consistent` | 0.779 | [0.705, 0.843] | [0.659, 0.905] | 32.0% [0.0, 70.0] | 36.0% [8.3, 76.9] | 36.0% [8.3, 76.9] |
+| `low_risk_only` | 0.749 | [0.717, 0.782] | [0.706, 0.813] | 0.0% [0.0, 0.0] | 4.0% [0.0, 12.1] | 44.0% [16.7, 87.5] |
 
 ## 2. Repeat-to-Repeat Variation (3 Block-Assignment Seeds: 42, 123, 456)
 
@@ -93,3 +95,58 @@ Total positive deposits ranking below the 50th percentile under `baseline` or `n
 | Deposit | Type | District | Cell ID | Block | Baseline %ile | LR %ile | Coverage | Active Families |
 |---|---|---|---|---|---:|---:|---|---|
 | Kalman | Ernest Henry-type copper-gold | Mount Isa / Cloncurry | `c_392_371` | `b_8_-23` | 29.4% | 94.3% | `geophysics|crustal_model` | S6=1.00, D3=0.32, P3=0.45 |
+
+## 7. Buffered Spatial CV (50 km Exclusion) vs Unbuffered (100 km Blocks)
+
+Folds skipped because 50 km buffer removed all training positives: **1** (remaining held-out deposits evaluated: **20**).
+
+| Model | Unbuffered AUC [Block CI] | 50 km Buffered AUC [Block CI] | Unbuf Cap@10% | Buffered Cap@10% |
+|---|---:|---:|---:|---:|
+| `no_high_risk` | 0.933 [0.884, 0.959] | 0.636 [0.405, 0.821] | 68.0% | 30.0% |
+| `baseline` | 0.898 [0.792, 0.965] | 0.920 [0.780, 0.973] | 80.0% | 80.0% |
+| `all_families` | 0.894 [0.729, 0.969] | 0.666 [0.262, 0.906] | 76.0% | 45.0% |
+| `ga_comprehensive` | 0.875 [0.766, 0.948] | 0.901 [0.765, 0.953] | 60.0% | 70.0% |
+| `ga_consistent` | 0.779 [0.659, 0.905] | 0.752 [0.612, 0.895] | 36.0% | 30.0% |
+| `low_risk_only` | 0.749 [0.706, 0.813] | 0.517 [0.378, 0.785] | 4.0% | 15.0% |
+
+Cross-block positive pairs `<= 20 km` apart: **4** (assigned to **different** folds in Repeat 0: **4**).
+
+## 8. Leave-One-District-Out Transfer (Extra, Clearly Labelled)
+
+Train on Tennant Creek (`lon < 137`, 15 positives) -> test Cloncurry-Mount Isa (10 positives), and reverse, with `4` positive blocks per test district:
+
+| Transfer | Model | AUC [Block 95% CI] | Cap@5% | Cap@10% | Cap@20% |
+|---|---|---:|---:|---:|---:|
+| Train TC -> Test Cloncurry-MtIsa | `all_families` | 0.235 [0.095, 0.450] | 0.0% | 0.0% | 10.0% |
+| Train TC -> Test Cloncurry-MtIsa | `no_high_risk` | 0.350 [0.241, 0.460] | 0.0% | 0.0% | 0.0% |
+| Train TC -> Test Cloncurry-MtIsa | `low_risk_only` | 0.304 [0.273, 0.368] | 0.0% | 0.0% | 0.0% |
+| Train TC -> Test Cloncurry-MtIsa | `baseline` | 0.800 [0.755, 0.868] | 0.0% | 50.0% | 50.3% |
+| Train TC -> Test Cloncurry-MtIsa | `ga_comprehensive` | 0.773 [0.697, 0.850] | 0.0% | 26.5% | 70.0% |
+| Train TC -> Test Cloncurry-MtIsa | `ga_consistent` | 0.932 [0.894, 0.974] | 80.0% | 90.0% | 90.0% |
+| Train Cloncurry-MtIsa -> Test TC | `all_families` | 0.547 [0.164, 0.663] | 6.7% | 33.3% | 33.3% |
+| Train Cloncurry-MtIsa -> Test TC | `no_high_risk` | 0.162 [0.074, 0.191] | 0.0% | 0.0% | 0.0% |
+| Train Cloncurry-MtIsa -> Test TC | `low_risk_only` | 0.395 [0.375, 0.464] | 0.0% | 0.0% | 0.0% |
+| Train Cloncurry-MtIsa -> Test TC | `baseline` | 0.975 [0.916, 0.992] | 86.7% | 86.7% | 100.0% |
+| Train Cloncurry-MtIsa -> Test TC | `ga_comprehensive` | 0.953 [0.886, 0.972] | 73.3% | 86.7% | 100.0% |
+| Train Cloncurry-MtIsa -> Test TC | `ga_consistent` | 0.827 [0.627, 0.877] | 0.0% | 20.0% | 86.7% |
+
+## 9. Per-District Held-Out Metrics (Repeat 0 Spatial CV)
+
+| District | Model | n_dep | AUC [Block 95% CI] | Cap@5% | Cap@10% | Cap@20% |
+|---|---|---:|---:|---:|---:|---:|
+| Tennant Creek | `all_families` | 15 | 0.879 [0.508, 0.991] | 80.0% | 80.0% | 80.0% |
+| Cloncurry-Mount Isa | `all_families` | 10 | 0.936 [0.898, 0.964] | 40.0% | 70.0% | 100.0% |
+| Tennant Creek | `no_high_risk` | 15 | 0.937 [0.843, 0.969] | 60.0% | 73.3% | 93.3% |
+| Cloncurry-Mount Isa | `no_high_risk` | 10 | 0.932 [0.899, 0.961] | 40.0% | 60.0% | 100.0% |
+| Tennant Creek | `low_risk_only` | 15 | 0.618 [0.547, 0.727] | 0.0% | 0.0% | 0.0% |
+| Cloncurry-Mount Isa | `low_risk_only` | 10 | 0.872 [0.830, 0.937] | 10.0% | 40.0% | 100.0% |
+| Tennant Creek | `baseline` | 15 | 0.971 [0.939, 0.990] | 80.0% | 100.0% | 100.0% |
+| Cloncurry-Mount Isa | `baseline` | 10 | 0.796 [0.702, 0.890] | 50.0% | 50.0% | 60.0% |
+| Tennant Creek | `ga_comprehensive` | 15 | 0.942 [0.922, 0.959] | 46.7% | 86.7% | 100.0% |
+| Cloncurry-Mount Isa | `ga_comprehensive` | 10 | 0.768 [0.668, 0.864] | 0.0% | 50.0% | 60.0% |
+| Tennant Creek | `ga_consistent` | 15 | 0.809 [0.640, 0.866] | 0.0% | 6.7% | 73.3% |
+| Cloncurry-Mount Isa | `ga_consistent` | 10 | 0.931 [0.889, 0.975] | 80.0% | 80.0% | 90.0% |
+
+## 10. What 25 Positives in 2 Districts Can and Cannot Support
+
+With only 25 positive grid cells concentrated in 8 spatial blocks across two mineralised districts (Tennant Creek and Cloncurry-Mount Isa), this prototype can test whether broad mineral-system proxies rank known IOCG districts above the regional background and can expose obvious overfitting (such as `all_families` collapsing on sparse alteration layers in Fold 4). It **cannot** reliably distinguish small AUC differences between top-performing models (all top 95% block-bootstrap CIs overlap), cannot support fine-grained feature selection or hyperparameter tuning, and cannot guarantee transferability to greenfield areas outside these two well-mapped districts—especially because unlabelled cells include both true barren ground and undiscovered deposits.

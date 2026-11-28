@@ -166,6 +166,87 @@ def bootstrap_pooled_metrics(
     return res
 
 
+def block_bootstrap_pooled_metrics(
+    y_pooled: np.ndarray,
+    ranks_pooled: np.ndarray,
+    blocks_pooled: np.ndarray,
+    n_boot: int = 2000,
+    seed: int = 42,
+) -> dict[str, float | int]:
+    """Cluster-bootstrap 95% CIs by resampling positive blocks with replacement.
+
+    Resamples the ``n_pos_blocks`` spatial blocks that contain >= 1 positive
+    deposit (with replacement, ``n_boot`` draws) while keeping the unlabelled
+    background rank distribution fixed.  Because deposits within a block are
+    spatially clustered, block-level CIs are wider and more honest than
+    deposit-level CIs.
+    """
+    y = np.asarray(y_pooled, dtype=np.int64)
+    r = np.asarray(ranks_pooled, dtype=np.float64)
+    b = np.asarray(blocks_pooled)
+    pos_mask = y == 1
+    pos_ranks = r[pos_mask]
+    pos_blocks = b[pos_mask]
+    neg_ranks = np.sort(r[~pos_mask])
+    n_pos = len(pos_ranks)
+    n_neg = len(neg_ranks)
+
+    unique_pos_blocks = np.unique(pos_blocks)
+    n_pos_blocks = len(unique_pos_blocks)
+    if n_pos == 0 or n_neg == 0 or n_pos_blocks == 0:
+        return {
+            "n_pos_blocks": n_pos_blocks,
+            "block_auc_ci_low": float("nan"),
+            "block_auc_ci_high": float("nan"),
+            "block_capture_5_ci_low": float("nan"),
+            "block_capture_5_ci_high": float("nan"),
+            "block_capture_10_ci_low": float("nan"),
+            "block_capture_10_ci_high": float("nan"),
+            "block_capture_20_ci_low": float("nan"),
+            "block_capture_20_ci_high": float("nan"),
+        }
+
+    # Per-deposit AUC and top-K inclusion vectors
+    idx_left = np.searchsorted(neg_ranks, pos_ranks, side="left")
+    idx_right = np.searchsorted(neg_ranks, pos_ranks, side="right")
+    dep_auc = (idx_left + 0.5 * (idx_right - idx_left)) / n_neg
+
+    n_total = len(y)
+    sorted_desc = np.sort(r)[::-1]
+    dep_in_top: dict[int, np.ndarray] = {}
+    for k in (5, 10, 20):
+        n_top = (k / 100.0) * n_total
+        cutoff = sorted_desc[min(n_total - 1, max(0, int(np.ceil(n_top)) - 1))]
+        n_above = int((r > cutoff).sum())
+        n_tied = int((r == cutoff).sum())
+        frac = min(1.0, max(0.0, n_top - n_above) / n_tied) if n_tied > 0 else 0.0
+        dep_in_top[k] = np.where(pos_ranks > cutoff, 1.0, np.where(pos_ranks == cutoff, frac, 0.0))
+
+    # Group deposit indices by block
+    block_dep_indices = [np.where(pos_blocks == blk)[0] for blk in unique_pos_blocks]
+
+    rng = np.random.default_rng(seed)
+    auc_boot = np.empty(n_boot, dtype=np.float64)
+    cap_boot = {k: np.empty(n_boot, dtype=np.float64) for k in (5, 10, 20)}
+
+    for draw in range(n_boot):
+        chosen_blocks = rng.integers(0, n_pos_blocks, size=n_pos_blocks)
+        idx = np.concatenate([block_dep_indices[bi] for bi in chosen_blocks])
+        auc_boot[draw] = dep_auc[idx].mean()
+        for k in (5, 10, 20):
+            cap_boot[k][draw] = dep_in_top[k][idx].mean()
+
+    res: dict[str, float | int] = {
+        "n_pos_blocks": n_pos_blocks,
+        "block_auc_ci_low": float(np.percentile(auc_boot, 2.5)),
+        "block_auc_ci_high": float(np.percentile(auc_boot, 97.5)),
+    }
+    for k in (5, 10, 20):
+        res[f"block_capture_{k}_ci_low"] = float(np.percentile(cap_boot[k], 2.5))
+        res[f"block_capture_{k}_ci_high"] = float(np.percentile(cap_boot[k], 97.5))
+    return res
+
+
 def success_rate_curve_with_ci(
     y_pooled: np.ndarray,
     ranks_pooled: np.ndarray,

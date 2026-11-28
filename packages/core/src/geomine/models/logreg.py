@@ -39,6 +39,7 @@ from geomine.features.registry import (
     LOW_RISK_FAMILIES,
 )
 from geomine.validation.metrics import (
+    block_bootstrap_pooled_metrics,
     bootstrap_pooled_metrics,
     evaluate_fold,
     fold_percentile_ranks,
@@ -46,7 +47,10 @@ from geomine.validation.metrics import (
 )
 from geomine.validation.plots import plot_success_rate_curves
 from geomine.validation.spatial_cv import (
+    buffered_spatial_block_cv_splits,
+    cross_block_deposit_pairs,
     get_fold_assignments,
+    lodo_splits,
     random_cv_splits,
     spatial_block_cv_splits,
 )
@@ -112,18 +116,33 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
     out_folds = art_dir / "fold_assignments.parquet"
     out_random = art_dir / "cv_random_contrast.parquet"
     out_dist = art_dir / "score_distribution.parquet"
+    out_buffered = art_dir / "cv_buffered.parquet"
+    out_lodo = art_dir / "cv_lodo.parquet"
+    out_per_district = art_dir / "cv_per_district.parquet"
+    out_pairs = art_dir / "cross_block_pairs.parquet"
 
     cache_dir = cfg.paths.interim_dir / ".cache"
     step_key = compute_step_key(
         cfg.config_hash(),
         [features_path, labels_path, grid_path],
-        extra=f"train_v2:{cfg.grid.active_profile}",
+        extra=f"train_v3:{cfg.grid.active_profile}",
     )
     if is_step_cached(
         cache_dir,
         f"train_{cfg.grid.active_profile}",
         step_key,
-        [out_scores, out_metrics, out_pooled, out_summary, out_random, out_dist],
+        [
+            out_scores,
+            out_metrics,
+            out_pooled,
+            out_summary,
+            out_random,
+            out_dist,
+            out_buffered,
+            out_lodo,
+            out_per_district,
+            out_pairs,
+        ],
         force,
     ):
         print(f"[train] Cached {out_scores} is up to date.")
@@ -147,9 +166,14 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
         f"(profile={cfg.grid.active_profile}, repeats={len(REPEAT_SEEDS)})"
     )
 
-    # Save repeat 0 fold assignments for reproducibility
+    # Save repeat 0 fold assignments & cross-block <=20 km pairs
     fold_df = get_fold_assignments(grid_df, labels_df, n_folds=5, seed=REPEAT_SEEDS[0])
     fold_df.to_parquet(out_folds, index=False)
+    pairs = cross_block_deposit_pairs(grid_df, labels_df, fold_df, max_dist_m=20000.0)
+    pd.DataFrame(pairs).to_parquet(out_pairs, index=False)
+
+    valid_blocks = valid_grid["block_id"].to_numpy()
+    valid_lons = valid_grid["lon"].to_numpy()
 
     # Static comparison score arrays on valid cells
     static_models: dict[str, np.ndarray] = {}
@@ -174,6 +198,7 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
     all_fold_rows: list[dict[str, Any]] = []
     pooled_rows: list[dict[str, Any]] = []
     repeat0_pooled: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    repeat0_meta: dict[str, tuple[np.ndarray, np.ndarray]] = {}  # (blocks, lons)
 
     for rep_idx, seed in enumerate(REPEAT_SEEDS):
         splits = list(spatial_block_cv_splits(grid_df, labels_df, n_folds=5, seed=seed))
@@ -184,6 +209,8 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
             X = valid_features[feat_cols].to_numpy(dtype=np.float64)
             pooled_y_parts: list[np.ndarray] = []
             pooled_rank_parts: list[np.ndarray] = []
+            pooled_blk_parts: list[np.ndarray] = []
+            pooled_lon_parts: list[np.ndarray] = []
 
             for fold_idx, (train_idx, test_idx) in enumerate(splits):
                 pipe = _make_pipeline()
@@ -195,18 +222,28 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
                 )
                 pooled_y_parts.append(y[test_idx])
                 pooled_rank_parts.append(fold_percentile_ranks(scores_test))
+                pooled_blk_parts.append(valid_blocks[test_idx])
+                pooled_lon_parts.append(valid_lons[test_idx])
 
             y_pool = np.concatenate(pooled_y_parts)
             r_pool = np.concatenate(pooled_rank_parts)
+            b_pool = np.concatenate(pooled_blk_parts)
+            l_pool = np.concatenate(pooled_lon_parts)
             if rep_idx == 0:
                 repeat0_pooled[ablation] = (y_pool, r_pool)
+                repeat0_meta[ablation] = (b_pool, l_pool)
             boot = bootstrap_pooled_metrics(y_pool, r_pool, n_boot=2000, seed=seed)
-            pooled_rows.append({"repeat": rep_idx, "seed": seed, "model": ablation, **boot})
+            b_boot = block_bootstrap_pooled_metrics(y_pool, r_pool, b_pool, n_boot=2000, seed=seed)
+            pooled_rows.append(
+                {"repeat": rep_idx, "seed": seed, "model": ablation, **boot, **b_boot}
+            )
 
         # 2) Baseline + GA maps evaluated on identical folds
         for model_name, sc_arr in static_models.items():
             pooled_y_parts = []
             pooled_rank_parts = []
+            pooled_blk_parts = []
+            pooled_lon_parts = []
             for fold_idx, (_, test_idx) in enumerate(splits):
                 scores_test = sc_arr[test_idx]
                 all_fold_rows.append(
@@ -214,13 +251,108 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
                 )
                 pooled_y_parts.append(y[test_idx])
                 pooled_rank_parts.append(fold_percentile_ranks(scores_test))
+                pooled_blk_parts.append(valid_blocks[test_idx])
+                pooled_lon_parts.append(valid_lons[test_idx])
 
             y_pool = np.concatenate(pooled_y_parts)
             r_pool = np.concatenate(pooled_rank_parts)
+            b_pool = np.concatenate(pooled_blk_parts)
+            l_pool = np.concatenate(pooled_lon_parts)
             if rep_idx == 0:
                 repeat0_pooled[model_name] = (y_pool, r_pool)
+                repeat0_meta[model_name] = (b_pool, l_pool)
             boot = bootstrap_pooled_metrics(y_pool, r_pool, n_boot=2000, seed=seed)
-            pooled_rows.append({"repeat": rep_idx, "seed": seed, "model": model_name, **boot})
+            b_boot = block_bootstrap_pooled_metrics(y_pool, r_pool, b_pool, n_boot=2000, seed=seed)
+            pooled_rows.append(
+                {"repeat": rep_idx, "seed": seed, "model": model_name, **boot, **b_boot}
+            )
+
+    # -----------------------------------------------------------------------
+    # 50 km Buffered Spatial Block CV (repeat 0)
+    # -----------------------------------------------------------------------
+    buf_rows: list[dict[str, Any]] = []
+    buf_splits = list(
+        buffered_spatial_block_cv_splits(
+            grid_df, labels_df, buffer_m=50000.0, n_folds=5, seed=REPEAT_SEEDS[0]
+        )
+    )
+    for ablation in ABLATIONS:
+        feat_cols = _ablation_columns(ablation, available_fams)
+        X = valid_features[feat_cols].to_numpy(dtype=np.float64)
+        py, pr, pb = [], [], []
+        n_skipped = 0
+        for train_idx, test_idx in buf_splits:
+            if int(y[train_idx].sum()) == 0:
+                n_skipped += 1
+                continue
+            pipe = _make_pipeline()
+            pipe.fit(X[train_idx], y[train_idx])
+            py.append(y[test_idx])
+            pr.append(fold_percentile_ranks(pipe.predict_proba(X[test_idx])[:, 1]))
+            pb.append(valid_blocks[test_idx])
+        y_p, r_p, b_p = np.concatenate(py), np.concatenate(pr), np.concatenate(pb)
+        boot = bootstrap_pooled_metrics(y_p, r_p, n_boot=2000, seed=42)
+        b_boot = block_bootstrap_pooled_metrics(y_p, r_p, b_p, n_boot=2000, seed=42)
+        buf_rows.append({"model": ablation, "n_skipped_folds": n_skipped, **boot, **b_boot})
+
+    for model_name, sc_arr in static_models.items():
+        py, pr, pb = [], [], []
+        n_skipped = 0
+        for train_idx, test_idx in buf_splits:
+            if int(y[train_idx].sum()) == 0:
+                n_skipped += 1
+                continue
+            py.append(y[test_idx])
+            pr.append(fold_percentile_ranks(sc_arr[test_idx]))
+            pb.append(valid_blocks[test_idx])
+        y_p, r_p, b_p = np.concatenate(py), np.concatenate(pr), np.concatenate(pb)
+        boot = bootstrap_pooled_metrics(y_p, r_p, n_boot=2000, seed=42)
+        b_boot = block_bootstrap_pooled_metrics(y_p, r_p, b_p, n_boot=2000, seed=42)
+        buf_rows.append({"model": model_name, "n_skipped_folds": n_skipped, **boot, **b_boot})
+    pd.DataFrame(buf_rows).to_parquet(out_buffered, index=False)
+
+    # -----------------------------------------------------------------------
+    # Leave-One-District-Out (LODO: lon < 137)
+    # -----------------------------------------------------------------------
+    lodo_rows: list[dict[str, Any]] = []
+    for split_name, train_idx, test_idx in lodo_splits(grid_df, lon_split=137.0):
+        for ablation in ABLATIONS:
+            feat_cols = _ablation_columns(ablation, available_fams)
+            X = valid_features[feat_cols].to_numpy(dtype=np.float64)
+            pipe = _make_pipeline()
+            pipe.fit(X[train_idx], y[train_idx])
+            sc_test = pipe.predict_proba(X[test_idx])[:, 1]
+            r_test = fold_percentile_ranks(sc_test)
+            boot = bootstrap_pooled_metrics(y[test_idx], r_test, n_boot=2000, seed=42)
+            b_boot = block_bootstrap_pooled_metrics(
+                y[test_idx], r_test, valid_blocks[test_idx], n_boot=2000, seed=42
+            )
+            lodo_rows.append({"transfer": split_name, "model": ablation, **boot, **b_boot})
+        for model_name, sc_arr in static_models.items():
+            r_test = fold_percentile_ranks(sc_arr[test_idx])
+            boot = bootstrap_pooled_metrics(y[test_idx], r_test, n_boot=2000, seed=42)
+            b_boot = block_bootstrap_pooled_metrics(
+                y[test_idx], r_test, valid_blocks[test_idx], n_boot=2000, seed=42
+            )
+            lodo_rows.append({"transfer": split_name, "model": model_name, **boot, **b_boot})
+    pd.DataFrame(lodo_rows).to_parquet(out_lodo, index=False)
+
+    # -----------------------------------------------------------------------
+    # Per-district metrics (from Repeat 0 pooled held-out ranks)
+    # -----------------------------------------------------------------------
+    dist_perf_rows: list[dict[str, Any]] = []
+    for model_name, (y_p, r_p) in repeat0_pooled.items():
+        b_p, l_p = repeat0_meta[model_name]
+        for d_name, d_mask in [
+            ("Tennant Creek", l_p < 137.0),
+            ("Cloncurry-Mount Isa", l_p >= 137.0),
+        ]:
+            boot = bootstrap_pooled_metrics(y_p[d_mask], r_p[d_mask], n_boot=2000, seed=42)
+            b_boot = block_bootstrap_pooled_metrics(
+                y_p[d_mask], r_p[d_mask], b_p[d_mask], n_boot=2000, seed=42
+            )
+            dist_perf_rows.append({"district": d_name, "model": model_name, **boot, **b_boot})
+    pd.DataFrame(dist_perf_rows).to_parquet(out_per_district, index=False)
 
     # -----------------------------------------------------------------------
     # Random-split CV contrast (NOT a valid headline metric)

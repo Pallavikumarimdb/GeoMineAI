@@ -40,7 +40,8 @@ Pooled within-fold percentile ranks across 5 `100 km` spatial blocks (Repeat 0 p
 | `ga_consistent` (`IOCG_C`) | 0.779 [0.705, 0.843] | 32.0% [16.0, 48.1] | 36.0% [16.0, 56.0] | 36.0% [16.0, 56.0] |
 | `low_risk_only` (LR, 5 families) | 0.749 [0.717, 0.782] | 0.0% [0.0, 0.0] | 4.0% [0.0, 12.0] | 44.0% [24.0, 64.0] |
 
-- **CI overlap**: With `n = 25` deposits, all top models' 95% AUC CIs overlap (`no_high_risk` `[0.905, 0.957]` vs `baseline` `[0.822, 0.957]`, `all_families` `[0.795, 0.969]`, and `ga_comprehensive` `[0.798, 0.935]`), so **no winner is declared**.
+- **CI overlap**: With `n = 25` deposits across `8` positive blocks, all top models' 95% CIs overlap (`no_high_risk` block CI `[0.884, 0.959]` vs `baseline` `[0.792, 0.965]`, `all_families` `[0.729, 0.969]`, and `ga_comprehensive` `[0.766, 0.948]`), so **no winner is declared**.
+- **Buffered CV & Cross-District Transfer**: Under a `50 km` exclusion buffer (and in Leave-One-District-Out transfer), supervised logistic regression drops sharply (`no_high_risk` buffered AUC `0.636`, LODO `0.162–0.350`) because nearby `100 km` blocks share district-level signatures, whereas the zero-tuning geometric-mean `baseline` stays stable (`0.920` buffered, `0.800–0.975` LODO).
 - **Disclosures**:
   - `no_high_risk` was selected as the primary LR ablation *after* observing spatial CV results (specifically Fold 4 overfitting on `all_families`).
   - GA's `IOCG_C` shares direct input layers (`D3`, `S6`) with our features.
@@ -61,7 +62,7 @@ make all-dev
 make all
 ```
 
-- **Measured `make all` (`final`, 2 km) runtime**: `73.5s` (with cached GDB raster extraction; cold `features` extraction of all 42 rasters takes ~6 minutes).
+- **Measured `make all` (`final`, 2 km) runtime**: `81.1s` (with cached GDB raster extraction; cold `features` extraction of all 42 rasters takes ~6 minutes).
 
 ## Documentation
 
