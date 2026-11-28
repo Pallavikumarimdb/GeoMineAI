@@ -16,3 +16,9 @@ artifacts_dev/
 .env
 .DS_Store
 Thumbs.db
+
+# Node / Web build
+node_modules/
+apps/web/dist/
+
+

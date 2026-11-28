@@ -1,4 +1,4 @@
-.PHONY: setup download inventory grid labels features baseline train evaluate explain layers pipeline test lint all all-dev api api-test openapi bench
+.PHONY: setup download inventory grid labels features baseline train evaluate explain layers pipeline test lint all all-dev api api-test openapi bench web-dev web-build web-test web-lint
 
 setup:
 	uv sync --all-packages --all-extras
@@ -59,3 +59,15 @@ openapi:
 
 bench:
 	uv run python scripts/bench_api.py
+
+web-dev:
+	cd apps/web && npm run dev
+
+web-build:
+	cd apps/web && npm run build
+
+web-test:
+	cd apps/web && npm test
+
+web-lint:
+	cd apps/web && npm run lint && npm run typecheck

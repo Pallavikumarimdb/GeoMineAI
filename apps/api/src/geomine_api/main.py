@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from geomine_api.errors import register_exception_handlers
 from geomine_api.routers.core import router
@@ -41,6 +42,8 @@ def create_app(settings: APISettings | None = None) -> FastAPI:
     )
     register_exception_handlers(app)
     app.include_router(router)
+    if cfg.static_dir is not None and cfg.static_dir.is_dir():
+        app.mount("/", StaticFiles(directory=str(cfg.static_dir), html=True), name="static")
     return app
 
 

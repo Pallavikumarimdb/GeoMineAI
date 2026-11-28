@@ -15,4 +15,5 @@ class APISettings(BaseSettings):
     artifacts_dir: Path = Path("artifacts")
     config_dir: Path = Path("config")
     data_dir: Path = Path("data")
+    static_dir: Path | None = None
     cors_origins: list[str] = ["*"]

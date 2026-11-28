@@ -18,6 +18,8 @@ flowchart LR
     B --> X["explain (per-cell parquets + meta.json)"]
     T --> X
     X --> E["evaluate (pooled/buffered/LODO + validation.md)"]
+    E --> API["apps/api (FastAPI on :8000)"]
+    API --> WEB["apps/web (React + Leaflet SPA served at /)"]
 ```
 
 ## Hard Rules & Leakage Guards
