@@ -21,6 +21,7 @@ def test_grid_config_block_size_and_divisibility_validator() -> None:
         )
 
 
+@pytest.mark.integration
 def test_config_study_area_matches_raster_extent() -> None:
     cfg = load_config()
     gdb = find_input_gdb(cfg.paths.raw_dir)
