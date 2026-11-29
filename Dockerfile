@@ -45,3 +45,24 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
 
 CMD ["uvicorn", "geomine_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+FROM python:3.11-slim AS pipeline
+
+WORKDIR /app
+RUN pip install --no-cache-dir uv
+
+COPY pyproject.toml uv.lock ./
+COPY packages/core/pyproject.toml packages/core/pyproject.toml
+COPY packages/core/src packages/core/src
+COPY config /app/config
+
+RUN uv venv /app/.venv && \
+    . /app/.venv/bin/activate && \
+    uv pip install --no-cache "./packages/core[pipeline]"
+
+ENV PATH="/app/.venv/bin:$PATH" \
+    ARTIFACTS_DIR=/app/artifacts \
+    CONFIG_DIR=/app/config \
+    DATA_DIR=/app/data
+
+CMD ["sh", "-c", "geomine download && geomine all --profile final"]

@@ -1,0 +1,35 @@
+name: Nightly Cold Pipeline & E2E
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * *"
+
+jobs:
+  cold-pipeline-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run full pipeline cold in Linux container
+        run: docker compose --profile pipeline run --rm pipeline
+      - name: Start GeoMine API + Web container
+        run: docker compose up -d --build
+      - name: Wait for API health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Install Playwright & run E2E suite
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Stop containers
+        if: always()
+        run: docker compose down

@@ -87,11 +87,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Model id: 'baseline' (primary) or 'logreg'",
+              "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)",
               "default": "baseline",
               "title": "Model"
             },
-            "description": "Model id: 'baseline' (primary) or 'logreg'"
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
           }
         ],
         "responses": {
@@ -155,11 +155,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Model id: 'baseline' (primary) or 'logreg'",
+              "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)",
               "default": "baseline",
               "title": "Model"
             },
-            "description": "Model id: 'baseline' (primary) or 'logreg'"
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
           }
         ],
         "responses": {
@@ -261,11 +261,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Model id: 'baseline' or 'logreg'",
+              "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)",
               "default": "baseline",
               "title": "Model"
             },
-            "description": "Model id: 'baseline' or 'logreg'"
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
           },
           {
             "name": "min_confidence",
@@ -557,7 +557,8 @@
           },
           "model": {
             "type": "string",
-            "title": "Model"
+            "title": "Model",
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
           }
         },
         "type": "object",
@@ -614,7 +615,8 @@
           },
           "model": {
             "type": "string",
-            "title": "Model"
+            "title": "Model",
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
           },
           "model_version": {
             "type": "string",
@@ -681,6 +683,7 @@
               "logreg"
             ],
             "title": "Model",
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)",
             "default": "baseline"
           }
         },
@@ -696,7 +699,8 @@
         "properties": {
           "model": {
             "type": "string",
-            "title": "Model"
+            "title": "Model",
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
           },
           "region_a": {
             "$ref": "#/components/schemas/RegionSummary"
@@ -918,7 +922,8 @@
           },
           "model": {
             "type": "string",
-            "title": "Model"
+            "title": "Model",
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
           },
           "model_version": {
             "type": "string",

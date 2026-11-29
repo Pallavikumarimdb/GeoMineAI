@@ -4,7 +4,7 @@ FastAPI service exposing mineral-prospectivity scores, exact log-space and logit
 
 ## Key Definitions
 
-- **Score & Percentile**: All scores are **relative rankings within the study area, not probabilities**. Primary model: `baseline` (weighted geometric mean); secondary comparator: `logreg` (`no_high_risk`).
+- **Score & Percentile**: All scores are **relative rankings within the study area, not probabilities**. Primary model: `baseline` (weighted geometric mean); secondary comparator: `logreg` (`no_high_risk`, **an uncalibrated model index trained on positive-unlabelled data, NOT a probability**).
 - **Lift**: For each feature family $j$, $\text{lift}_j = \text{contribution}_j - \text{median}(\text{contribution}_j)$ across all valid study-area cells. `top_drivers` are the 3 families with the largest lift; `limiting_factors` are the 3 families with the most negative lift; `top_contributor` is the single family with the largest lift.
 - **`confidence`**: **Data-coverage level** (which evidence bases—`geology_mapping`, `geophysics`, `crustal_model`—support the cell: `high` = 3/3, `medium` = 2/3, `low` = 0–1/3), **NOT** statistical confidence or model accuracy.
 

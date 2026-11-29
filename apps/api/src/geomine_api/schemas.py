@@ -92,7 +92,12 @@ class CellResponse(BaseModel):
             "NOT statistical confidence or accuracy"
         )
     )
-    model: str
+    model: str = Field(
+        description=(
+            "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index "
+            "trained on positive-unlabelled data, NOT a probability)"
+        )
+    )
     model_version: str
     model_role: Literal["primary", "comparator"]
 
@@ -225,7 +230,13 @@ class CompareRequest(BaseModel):
 
     region_a: RegionSpec
     region_b: RegionSpec
-    model: Literal["baseline", "logreg"] = "baseline"
+    model: Literal["baseline", "logreg"] = Field(
+        default="baseline",
+        description=(
+            "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index "
+            "trained on positive-unlabelled data, NOT a probability)"
+        ),
+    )
 
 
 class RegionSummary(BaseModel):
@@ -249,7 +260,12 @@ class RegionSummary(BaseModel):
 class CompareResponse(BaseModel):
     """Side-by-side comparison of two regions plus numeric differences (A - B)."""
 
-    model: str
+    model: str = Field(
+        description=(
+            "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index "
+            "trained on positive-unlabelled data, NOT a probability)"
+        )
+    )
     region_a: RegionSummary
     region_b: RegionSummary
     difference: dict[str, float]
@@ -296,4 +312,9 @@ class AskResponse(BaseModel):
     answer: str
     tool_calls: list[dict[str, Any]]
     groundedness: GroundednessReport
-    model: str
+    model: str = Field(
+        description=(
+            "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index "
+            "trained on positive-unlabelled data, NOT a probability)"
+        )
+    )

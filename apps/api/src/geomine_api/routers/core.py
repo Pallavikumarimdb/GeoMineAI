@@ -77,7 +77,13 @@ def cell(
     request: Request,
     lat: float = Query(..., description="Latitude in WGS84 / GDA94 (negative in Australia)"),
     lon: float = Query(..., description="Longitude in WGS84 / GDA94"),
-    model: str = Query("baseline", description="Model id: 'baseline' (primary) or 'logreg'"),
+    model: str = Query(
+        "baseline",
+        description=(
+            "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index "
+            "trained on positive-unlabelled data, NOT a probability)"
+        ),
+    ),
 ) -> CellResponse:
     """Look up prospectivity score and 4 component scores for a single lat/lon cell.
 
@@ -91,7 +97,13 @@ def explain(
     request: Request,
     lat: float = Query(..., description="Latitude in WGS84 / GDA94 (negative in Australia)"),
     lon: float = Query(..., description="Longitude in WGS84 / GDA94"),
-    model: str = Query("baseline", description="Model id: 'baseline' (primary) or 'logreg'"),
+    model: str = Query(
+        "baseline",
+        description=(
+            "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index "
+            "trained on positive-unlabelled data, NOT a probability)"
+        ),
+    ),
 ) -> ExplainResponse:
     """Return full per-cell explanation: contributions, lifts, coverage, and GA comparison."""
     return get_explain(_store(request), lat=lat, lon=lon, model=model)
@@ -108,7 +120,13 @@ def targets(
         20.0, ge=0.0, le=200.0, description="Minimum spacing between returned targets (km)"
     ),
     bbox: str | None = Query(None, description="Optional WGS84 bbox: minlon,minlat,maxlon,maxlat"),
-    model: str = Query("baseline", description="Model id: 'baseline' or 'logreg'"),
+    model: str = Query(
+        "baseline",
+        description=(
+            "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index "
+            "trained on positive-unlabelled data, NOT a probability)"
+        ),
+    ),
     min_confidence: str = Query("any", description="Minimum confidence: any | medium | high"),
 ) -> TargetsResponse:
     """Return top non-overlapping exploration target cells matching spatial filters."""

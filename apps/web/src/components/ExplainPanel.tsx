@@ -120,6 +120,13 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
             </div>
           </div>
 
+          {data.model === "logreg" && (
+            <div className="warn-box" role="note">
+              LogReg is an uncalibrated model index trained on positive-unlabelled data, NOT a
+              probability.
+            </div>
+          )}
+
           {data.confidence === "low" && (
             <div className="warn-box" role="status">
               Low data coverage: only {data.coverage.evidence_bases_present.length}/3 evidence bases

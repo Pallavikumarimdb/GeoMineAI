@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: app
     ports:
       - "8000:8000"
     volumes:
@@ -18,3 +19,19 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+
+  pipeline:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: pipeline
+    profiles: ["pipeline"]
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./config:/app/config:ro
+    environment:
+      DATA_DIR: /app/data
+      ARTIFACTS_DIR: /app/artifacts
+      CONFIG_DIR: /app/config
+    command: sh -c "geomine download && geomine all --profile final"

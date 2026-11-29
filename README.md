@@ -55,6 +55,17 @@ See [docs/validation.md](docs/validation.md) for deposit- vs block-level CIs, re
 
 ## Quickstart & Runtime
 
+Clean-clone Docker quickstart (4 steps):
+
+```bash
+git clone <repo-url> && cd GeoMineAI
+docker compose --profile pipeline run --rm pipeline
+docker compose up --build
+# Open http://localhost:8000
+```
+
+Local Python development:
+
 ```bash
 make setup
 make test

@@ -107,8 +107,10 @@ def _drivers_and_limits(
     def _driver_text(j: int) -> str:
         tmpl = store.driver_template(families[j])
         lift_val = float(lifts_row[j])
-        if lift_val <= 0:
+        if lift_val < -1e-6:
             return f"{tmpl} (below typical, {lift_val:+.3f})"
+        if lift_val <= 1e-6:
+            return f"{tmpl} (typical, {lift_val:+.3f})"
         return f"{tmpl} ({lift_val:+.3f})"
 
     top_drivers = [

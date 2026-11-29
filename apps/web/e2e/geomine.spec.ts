@@ -143,6 +143,8 @@ test.describe("GeoMine E2E", () => {
       { bounds: baselineLayer!.bounds, deposits: cellPercentiles }
     );
 
+    console.log(`[E2E alignment] checked ${cellPercentiles.length} deposits, mismatches=${mismatches.length}`);
+    expect(cellPercentiles.length).toBe(28);
     expect(mismatches.length, `Overlay mismatches: ${mismatches.join("; ")}`).toBeLessThanOrEqual(2);
   });
 
