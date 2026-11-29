@@ -768,12 +768,20 @@ input[type="range"] {
 }
 
 .chip {
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  padding: 0.22rem 0.6rem;
+  padding: 0.28rem 0.65rem;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   background: var(--bg);
+  color: var(--text-secondary);
+  transition: all 0.15s ease;
+}
+
+button.chip:hover {
+  background: var(--surface-hover);
+  border-color: rgba(34, 211, 238, 0.45);
+  color: var(--text);
 }
 
 .chip-present {
