@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   apiClient,
   GeoMineApiError,
@@ -42,9 +42,15 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
   const [streamStatus, setStreamStatus] = useState<string>("");
   const [streamText, setStreamText] = useState<string>("");
   const [streamTools, setStreamTools] = useState<AskResponse["tool_calls"]>([]);
+  const [showAllPrompts, setShowAllPrompts] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const threadEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
+  }, [turns, streamText, streamStatus, loading]);
 
   const submitQuestion = async (rawText: string) => {
     const trimmed = rawText.trim();
@@ -59,6 +65,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
     setStreamStatus("Thinking...");
     setStreamText("");
     setStreamTools([]);
+    setShowAllPrompts(false);
     setErrorBanner(null);
     setLastFailedQuestion(null);
 
@@ -211,7 +218,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
         blocks.push(
           <div key={`h-${key++}`} className="chat-heading">
             {renderInline(headingMatch[1])}
-        </div>
+          </div>
         );
         continue;
       }
@@ -220,7 +227,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
         blocks.push(
           <div key={`sh-${key++}`} className="chat-heading">
             {trimmed.slice(2, -2)}
-        </div>
+          </div>
         );
         continue;
       }
@@ -236,20 +243,16 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
     return blocks;
   };
 
+  const visiblePrompts = showAllPrompts ? SUGGESTED_QUESTIONS : SUGGESTED_QUESTIONS.slice(0, 4);
+
   return (
-    <section className="panel-card" aria-label="AI Mineral Analyst">
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "0.55rem",
-        }}
-      >
+    <section className="panel-card chatbot-panel" aria-label="AI Mineral Analyst">
+      {/* Sticky chat header */}
+      <div className="chatbot-header">
         <div className="section-head" style={{ marginBottom: 0 }}>
           <div className="icon-badge teal" aria-hidden="true">
             ✦
-        </div>
+          </div>
           <div>
             <h2>AI Mineral Analyst</h2>
             <span className="section-sub">
@@ -257,203 +260,201 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
                 ? `Context: ${selectedPoint.lat.toFixed(4)}, ${selectedPoint.lon.toFixed(4)} (${selectedModel})`
                 : `Model: ${selectedModel} · click map to set cell context`}
             </span>
-        </div>
-          {loading && streamQuestion && (
-            <div className="chat-bubble-assistant chat-streaming">
-              <div
-                style={{
-                  fontWeight: 700,
-                  fontSize: "0.75rem",
-                  marginBottom: "0.35rem",
-                  color: "var(--accent-bright)",
-                }}
-              >
-                You: {streamQuestion}
-              </div>
-              <div className="stream-status-pill">
-                <span className="stream-pulse" aria-hidden="true" />
-                <span>{streamStatus || "Thinking..."}</span>
-              </div>
-              {streamTools.length > 0 && (
-                <div className="chip-row" style={{ marginTop: "0.35rem" }}>
-                  {streamTools.map((tc, idx) => (
-                    <span key={idx} className="chip chip-present">
-                      ✓ {tc.name} ({tc.duration_ms} ms)
-                    </span>
-                  ))}
-                </div>
-              )}
-              {streamText && (
-                <div className="chat-answer">
-                  {renderFormattedAnswer(streamText)}
-                  <span className="stream-cursor" aria-hidden="true" />
-                </div>
-              )}
-            </div>
-          )}
+          </div>
         </div>
         {turns.length > 0 && (
-          <button type="button" className="btn" onClick={handleClear}>
-            Clear
+          <button
+            type="button"
+            className="btn"
+            style={{ fontSize: "0.75rem", padding: "0.3rem 0.65rem" }}
+            onClick={handleClear}
+          >
+            New chat
           </button>
         )}
       </div>
 
-      <div className="chat-shell">
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "0.3rem",
-            maxHeight: "96px",
-            overflowY: "auto",
-          }}
-          aria-label="Suggested questions"
-        >
-          {SUGGESTED_QUESTIONS.map((q, i) => (
+      {/* Scrollable chat thread */}
+      <div className="chatbot-thread" aria-live="polite">
+        {turns.length === 0 && !loading && (
+          <div className="chatbot-welcome">
+            <div className="chatbot-welcome-icon" aria-hidden="true">
+              ✦
+            </div>
+            <div className="chatbot-welcome-title">How can I help with this region?</div>
+            <div className="chatbot-welcome-sub">
+              Every figure is verified against live GeoMine API tools. Try a prompt below or ask
+              your own.
+            </div>
+            <div className="chatbot-starters" aria-label="Suggested questions">
+              {visiblePrompts.map((q, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="chatbot-starter-card"
+                  onClick={() => {
+                    setQuestion(q);
+                    void submitQuestion(q);
+                  }}
+                >
+                  <span className="chatbot-starter-tag">Q{i + 1}</span>
+                  <span>{q}</span>
+                </button>
+              ))}
+            </div>
             <button
-              key={i}
               type="button"
-              className="chip"
-              style={{ cursor: "pointer", textAlign: "left" }}
-              onClick={() => {
-                setQuestion(q);
-                void submitQuestion(q);
-              }}
+              className="chatbot-more-btn"
+              onClick={() => setShowAllPrompts((prev) => !prev)}
             >
-              Q{i + 1}: {q.length > 44 ? `${q.slice(0, 44)}…` : q}
+              {showAllPrompts ? "Show fewer prompts" : "Show all 10 prompts"}
             </button>
-          ))}
-        </div>
+          </div>
+        )}
 
-        <div aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-          {turns.map((t) => {
-            const resp = t.response;
-            if (!resp) return null;
-            const g = resp.groundedness;
-            const nFigs = g.n_numbers ?? 0;
-            return (
-              <div key={t.id} className="chat-bubble-assistant">
-                <div style={{ fontWeight: 700, fontSize: "0.75rem", marginBottom: "0.35rem", color: "var(--accent-bright)" }}>
-                  You: {t.question}
+        {turns.map((t) => {
+          const resp = t.response;
+          if (!resp) return null;
+          const g = resp.groundedness;
+          const nFigs = g.n_numbers ?? 0;
+          return (
+            <div key={t.id} className="chatbot-turn">
+              <div className="chatbot-msg-user">
+                <div className="chatbot-user-bubble">{t.question}</div>
               </div>
 
-                <div className="chip-row" style={{ marginTop: 0 }}>
-                  {g.passed ? (
-                    <span className="chip chip-present">
-                      All {nFigs} figures verified against tool results
-                    </span>
-                  ) : (
-                    <span className="chip chip-silent">
-                      Unverified figures: {g.ungrounded_numbers.join(", ") || "fallback used"}
-                    </span>
+              <div className="chatbot-msg-assistant">
+                <div className="chatbot-avatar" aria-hidden="true">
+                  ✦
+                </div>
+                <div className="chatbot-assistant-body">
+                  <div className="chip-row" style={{ marginTop: 0, marginBottom: "0.35rem" }}>
+                    {g.passed ? (
+                      <span className="chip chip-present">
+                        All {nFigs} figures verified against tool results
+                      </span>
+                    ) : (
+                      <span className="chip chip-silent">
+                        Unverified figures: {g.ungrounded_numbers.join(", ") || "fallback used"}
+                      </span>
+                    )}
+                    <span className="chip">{resp.model}</span>
+                    <span className="chip">{Math.round(resp.timings.total_ms)} ms</span>
+                  </div>
+
+                  <div className="chat-answer">{renderFormattedAnswer(resp.answer)}</div>
+
+                  {resp.tool_calls.length > 0 && (
+                    <details className="chat-tool-card">
+                      <summary>Tool calls ({resp.tool_calls.length})</summary>
+                      <ul style={{ margin: "0.35rem 0 0 1rem", padding: 0, fontSize: "0.72rem" }}>
+                        {resp.tool_calls.map((tc, idx) => (
+                          <li key={idx} style={{ marginBottom: "0.2rem" }}>
+                            <strong>{tc.name}</strong> ({tc.status}, {tc.duration_ms} ms) —{" "}
+                            <code>{JSON.stringify(tc.arguments)}</code>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   )}
-                  <span className="chip">{resp.model}</span>
-                  <span className="chip">{Math.round(resp.timings.total_ms)} ms</span>
+                </div>
               </div>
+            </div>
+          );
+        })}
 
-                <div className="chat-answer">{renderFormattedAnswer(resp.answer)}</div>
+        {loading && streamQuestion && (
+          <div className="chatbot-turn">
+            <div className="chatbot-msg-user">
+              <div className="chatbot-user-bubble">{streamQuestion}</div>
+            </div>
 
-                {resp.tool_calls.length > 0 && (
-                  <details className="chat-tool-card">
-                    <summary>Tool calls ({resp.tool_calls.length})</summary>
-                    <ul style={{ margin: "0.35rem 0 0 1rem", padding: 0, fontSize: "0.71rem" }}>
-                      {resp.tool_calls.map((tc, idx) => (
-                        <li key={idx} style={{ marginBottom: "0.2rem" }}>
-                          <strong>{tc.name}</strong> ({tc.status}, {tc.duration_ms} ms) —{" "}
-                          <code>{JSON.stringify(tc.arguments)}</code>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
+            <div className="chatbot-msg-assistant">
+              <div className="chatbot-avatar" aria-hidden="true">
+                ✦
+              </div>
+              <div className="chatbot-assistant-body">
+                <div className="stream-status-pill">
+                  <span className="stream-pulse" aria-hidden="true" />
+                  <span>{streamStatus || "Thinking..."}</span>
+                </div>
+                {streamTools.length > 0 && (
+                  <div className="chip-row" style={{ marginTop: "0.35rem" }}>
+                    {streamTools.map((tc, idx) => (
+                      <span key={idx} className="chip chip-present">
+                        ✓ {tc.name} ({tc.duration_ms} ms)
+                      </span>
+                    ))}
+                  </div>
                 )}
-            </div>
-            );
-          })}
-          {loading && streamQuestion && (
-            <div className="chat-bubble-assistant chat-streaming">
-              <div
-                style={{
-                  fontWeight: 700,
-                  fontSize: "0.75rem",
-                  marginBottom: "0.35rem",
-                  color: "var(--accent-bright)",
-                }}
-              >
-                You: {streamQuestion}
+                {streamText && (
+                  <div className="chat-answer">
+                    {renderFormattedAnswer(streamText)}
+                    <span className="stream-cursor" aria-hidden="true" />
+                  </div>
+                )}
               </div>
-              <div className="stream-status-pill">
-                <span className="stream-pulse" aria-hidden="true" />
-                <span>{streamStatus || "Thinking..."}</span>
-              </div>
-              {streamTools.length > 0 && (
-                <div className="chip-row" style={{ marginTop: "0.35rem" }}>
-                  {streamTools.map((tc, idx) => (
-                    <span key={idx} className="chip chip-present">
-                      ✓ {tc.name} ({tc.duration_ms} ms)
-                    </span>
-                  ))}
-                </div>
-              )}
-              {streamText && (
-                <div className="chat-answer">
-                  {renderFormattedAnswer(streamText)}
-                  <span className="stream-cursor" aria-hidden="true" />
-                </div>
-              )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {errorBanner && (
-          <div className="warn-box" role="status" style={{ margin: 0 }}>
+          <div className="warn-box" role="status" style={{ margin: "0.25rem 0" }}>
             <div>{errorBanner}</div>
             {lastFailedQuestion && (
               <button
                 type="button"
                 className="btn"
-                style={{ marginTop: "0.35rem" }}
+                style={{ marginTop: "0.4rem" }}
                 onClick={() => void submitQuestion(lastFailedQuestion)}
               >
                 Retry
               </button>
             )}
-        </div>
+          </div>
         )}
 
-        <form onSubmit={handleAsk}>
-          <div className="field-row">
-            <label htmlFor="analyst-question">Ask an exploration question</label>
-            <input
-              id="analyst-question"
-              type="text"
-              maxLength={1000}
-              placeholder="e.g. Why does Tennant Creek rank high?"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-            />
-        </div>
-          <div style={{ display: "flex", gap: "0.4rem" }}>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              style={{ flex: 1 }}
-              disabled={loading || !question.trim()}
-            >
-              {loading ? "Asking..." : "Ask Analyst"}
-            </button>
-            {loading && (
+        <div ref={threadEndRef} />
+      </div>
+
+      {/* Sticky bottom ChatGPT-style composer */}
+      <form className="chatbot-composer" onSubmit={handleAsk}>
+        <label htmlFor="analyst-question" className="sr-only">
+          Ask an exploration question
+        </label>
+        <div className="chatbot-input-box">
+          <input
+            id="analyst-question"
+            type="text"
+            maxLength={1000}
+            placeholder="Message GeoMine Analyst..."
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+          <div className="chatbot-composer-actions">
+            {loading ? (
               <button
                 type="button"
-                className="btn"
+                className="btn chatbot-cancel-btn"
                 onClick={() => abortRef.current?.abort()}
               >
-                Cancel
+                Stop
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="btn btn-primary chatbot-send-btn"
+                disabled={!question.trim()}
+              >
+                Ask Analyst
               </button>
             )}
+          </div>
         </div>
-        </form>
-      </div>
+        <div className="chatbot-footnote">
+          Grounded in GeoMine tools · scores are relative rankings, not probabilities.
+        </div>
+      </form>
     </section>
   );
 };
