@@ -26,6 +26,46 @@ interface MapViewProps {
   onMapClick: (lat: number, lon: number) => void;
 }
 
+/**
+ * Build an inverse mask: a world-spanning polygon with the study footprint cut
+ * out of it. When rendered as a GeoJSON layer with a dark fill, it hides the
+ * rectangular edge of the PNG overlay at zoom-out without clipping the data.
+ */
+function buildInverseMask(
+  footprint: GeoJSON.FeatureCollection
+): GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon> {
+  // Large world box in GeoJSON coordinate order [lng, lat]
+  const world: GeoJSON.Position[] = [
+    [-180, -90],
+    [180, -90],
+    [180, 90],
+    [-180, 90],
+    [-180, -90],
+  ];
+
+  // Collect all rings from the footprint, reversed so they become holes
+  const holes: GeoJSON.Position[][] = [];
+  for (const feat of footprint.features) {
+    const g = feat.geometry;
+    if (g.type === "Polygon") {
+      holes.push([...g.coordinates[0]].reverse());
+    } else if (g.type === "MultiPolygon") {
+      for (const poly of g.coordinates) {
+        holes.push([...poly[0]].reverse());
+      }
+    }
+  }
+
+  return {
+    type: "Feature",
+    properties: {},
+    geometry: {
+      type: "Polygon",
+      coordinates: [world, ...holes],
+    },
+  };
+}
+
 const MapEvents: React.FC<{ onMapClick: (lat: number, lon: number) => void }> = ({
   onMapClick,
 }) => {
@@ -102,6 +142,9 @@ export const MapView: React.FC<MapViewProps> = ({
 
   const activeBasemap = BASEMAPS[basemap];
 
+  // Build inverse mask once footprint is loaded
+  const inverseMask = footprint ? buildInverseMask(footprint) : null;
+
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <div className="map-basemap-bar" role="group" aria-label="Basemap style">
@@ -120,11 +163,22 @@ export const MapView: React.FC<MapViewProps> = ({
       <MapContainer
         center={[-18.0, 137.15]}
         zoom={6}
+        minZoom={4}
+        maxBounds={[
+          [-48, 105],
+          [-2, 168],
+        ]}
+        maxBoundsViscosity={0.85}
         zoomSnap={0.25}
         className="map-container"
         aria-label="IOCG Prospectivity Map"
       >
-        <TileLayer key={basemap} attribution={activeBasemap.attribution} url={activeBasemap.url} />
+        <TileLayer
+          key={basemap}
+          attribution={activeBasemap.attribution}
+          url={activeBasemap.url}
+          noWrap={true}
+        />
 
         {activeLayer && (
           <ImageOverlay
@@ -138,8 +192,25 @@ export const MapView: React.FC<MapViewProps> = ({
           />
         )}
 
+        {/* Inverse mask: subtly dims the basemap outside the study footprint */}
+        {inverseMask && (
+          <GeoJSON
+            key="inverse-mask"
+            data={inverseMask as GeoJSON.GeoJsonObject}
+            style={{
+              fillColor: basemap === "terrain" ? "#0f172a" : "#05070e",
+              fillOpacity: 0.42,
+              stroke: false,
+              weight: 0,
+            }}
+            interactive={false}
+          />
+        )}
+
+        {/* Study-area footprint boundary */}
         {footprint && (
           <GeoJSON
+            key="footprint-border"
             data={footprint}
             style={{ color: "#22d3ee", weight: 1.5, fillOpacity: 0, dashArray: "5 4" }}
           />
@@ -159,7 +230,7 @@ export const MapView: React.FC<MapViewProps> = ({
                 radius={5}
                 pathOptions={{
                   className: "deposit-marker",
-                  color: "#080a0f",
+                  color: "#07090f",
                   weight: 1.5,
                   fillColor: color,
                   fillOpacity: 0.95,

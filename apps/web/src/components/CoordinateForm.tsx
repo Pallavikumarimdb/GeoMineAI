@@ -91,9 +91,9 @@ export const CoordinateForm: React.FC<CoordinateFormProps> = ({
       </div>
 
       <form onSubmit={handleSubmit} noValidate>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.45rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
           <div className="field-row">
-            <label htmlFor="coord-lat">Latitude (WGS84 / GDA94)</label>
+            <label htmlFor="coord-lat">Latitude (WGS84)</label>
             <input
               id="coord-lat"
               type="text"
@@ -103,7 +103,7 @@ export const CoordinateForm: React.FC<CoordinateFormProps> = ({
             />
           </div>
           <div className="field-row">
-            <label htmlFor="coord-lon">Longitude (WGS84 / GDA94)</label>
+            <label htmlFor="coord-lon">Longitude (WGS84)</label>
             <input
               id="coord-lon"
               type="text"
@@ -113,8 +113,8 @@ export const CoordinateForm: React.FC<CoordinateFormProps> = ({
             />
           </div>
         </div>
-        <button type="submit" className="btn btn-primary" style={{ width: "100%" }}>
-          Inspect Cell
+        <button type="submit" className="btn btn-primary" style={{ width: "100%", marginTop: "0.1rem" }}>
+          🔍 Inspect Cell
         </button>
       </form>
 
