@@ -951,6 +951,42 @@ button.chip:hover {
   color: var(--accent-bright);
 }
 
+.stream-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--accent-bright);
+  background: rgba(34, 211, 238, 0.09);
+  border: 1px solid rgba(34, 211, 238, 0.25);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+}
+
+.stream-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent-bright);
+  animation: pulseDot 1s ease-in-out infinite;
+}
+
+.stream-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 0.95em;
+  vertical-align: text-bottom;
+  background: var(--accent-bright);
+  margin-left: 2px;
+  animation: pulseDot 0.8s steps(2) infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+
 /* ── Legend ── */
 .legend-bar {
   height: 10px;

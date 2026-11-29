@@ -58,6 +58,14 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return parsed as T;
 }
 
+export type AskStreamEvent =
+  | { type: "status"; text: string }
+  | { type: "delta"; text: string }
+  | { type: "tool_start"; name: string }
+  | { type: "tool_done"; record: AskResponse["tool_calls"][number] }
+  | { type: "done"; response: AskResponse }
+  | { type: "error"; status: number; code: string; message: string; hint?: string };
+
 export const apiClient = {
   getHealth: () => requestJson<HealthResponse>("/health"),
   getMeta: () => requestJson<MetaResponse>("/meta"),
@@ -89,11 +97,85 @@ export const apiClient = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),
-  ask: (body: AskRequest, signal?: AbortSignal) =>
-    requestJson<AskResponse>("/ask", {
+  ask: async (
+    body: AskRequest,
+    signal?: AbortSignal,
+    onEvent?: (ev: AskStreamEvent) => void
+  ): Promise<AskResponse> => {
+    if (!onEvent) {
+      return requestJson<AskResponse>("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal,
+      });
+    }
+
+    const res = await fetch("/ask", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream, application/json",
+      },
       body: JSON.stringify(body),
       signal,
-    }),
+    });
+
+    const contentType = res.headers.get("content-type") ?? "";
+    if (!res.ok || !contentType.includes("text/event-stream") || !res.body) {
+      const text = await res.text();
+      let parsed: unknown = null;
+      if (text) {
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          parsed = null;
+        }
+      }
+      if (!res.ok) {
+        const errObj = (parsed as ApiErrorBody | null)?.error;
+        if (errObj && typeof errObj.code === "string" && typeof errObj.message === "string") {
+          throw new GeoMineApiError(res.status, errObj.code, errObj.message, errObj.hint);
+        }
+        throw new GeoMineApiError(res.status, "http_error", `Request failed (${res.status})`);
+      }
+      return parsed as AskResponse;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalResponse: AskResponse | null = null;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const raw = line.slice(5).trim();
+        if (!raw) continue;
+        let ev: AskStreamEvent;
+        try {
+          ev = JSON.parse(raw) as AskStreamEvent;
+        } catch {
+          continue;
+        }
+        onEvent(ev);
+        if (ev.type === "error") {
+          throw new GeoMineApiError(ev.status, ev.code, ev.message, ev.hint);
+        }
+        if (ev.type === "done") {
+          finalResponse = ev.response;
+        }
+      }
+    }
+
+    if (!finalResponse) {
+      throw new GeoMineApiError(503, "analyst_unavailable", "Analyst stream ended unexpectedly.");
+    }
+    return finalResponse;
+  },
 };

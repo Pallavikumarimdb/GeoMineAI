@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from typing import Any
+
 from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
 
 from geomine_api.analyst.config import AnalystConfig
 from geomine_api.analyst.llm import AnalystUnavailableError
@@ -15,7 +21,7 @@ router = APIRouter()
 
 
 @router.post("/ask", response_model=AskResponse, tags=["analyst"])
-async def ask(request: Request, body: AskRequest) -> AskResponse:
+async def ask(request: Request, body: AskRequest) -> Any:
     """Answer an exploration question using tool calls grounded in GeoMine API responses."""
     try:
         user_msg = body.resolved_message()
@@ -56,6 +62,68 @@ async def ask(request: Request, body: AskRequest) -> AskResponse:
         if body.context.selected_point is not None:
             sel_pt = (body.context.selected_point.lat, body.context.selected_point.lon)
         sel_model = body.context.selected_model
+
+    accept = request.headers.get("accept", "")
+    if "text/event-stream" in accept:
+        queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+
+        async def _on_event(ev: dict[str, Any]) -> None:
+            await queue.put(ev)
+
+        async def _run() -> None:
+            try:
+                result = await run_analyst_turn(
+                    app=request.app,
+                    cfg=cfg,
+                    session=sess,
+                    sessions=sessions,
+                    user_message=user_msg,
+                    selected_point=sel_pt,
+                    selected_model=sel_model,
+                    llm_client=llm_client,
+                    on_event=_on_event,
+                )
+                await queue.put({"type": "done", "response": result})
+            except AnalystUnavailableError as exc:
+                await queue.put(
+                    {
+                        "type": "error",
+                        "status": 503,
+                        "code": "analyst_unavailable",
+                        "message": exc.message,
+                        "hint": exc.hint,
+                    }
+                )
+            except Exception as exc:  # pragma: no cover - defensive stream guard
+                await queue.put(
+                    {
+                        "type": "error",
+                        "status": 500,
+                        "code": "internal_error",
+                        "message": str(exc) or "Analyst stream failed.",
+                    }
+                )
+            finally:
+                await queue.put(None)
+
+        task = asyncio.create_task(_run())
+
+        async def _event_stream() -> AsyncIterator[str]:
+            try:
+                while True:
+                    item = await queue.get()
+                    if item is None:
+                        break
+                    yield f"data: {json.dumps(item)}\n\n"
+            finally:
+                if not task.done():
+                    task.cancel()
+
+        return StreamingResponse(
+            _event_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     try:
         result = await run_analyst_turn(

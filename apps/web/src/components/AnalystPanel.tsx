@@ -1,5 +1,10 @@
 import React, { useRef, useState } from "react";
-import { apiClient, GeoMineApiError, type AskResponse } from "../api/client";
+import {
+  apiClient,
+  GeoMineApiError,
+  type AskResponse,
+  type AskStreamEvent,
+} from "../api/client";
 
 interface AnalystPanelProps {
   selectedPoint?: { lat: number; lon: number } | null;
@@ -33,6 +38,10 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [loading, setLoading] = useState(false);
+  const [streamQuestion, setStreamQuestion] = useState<string | null>(null);
+  const [streamStatus, setStreamStatus] = useState<string>("");
+  const [streamText, setStreamText] = useState<string>("");
+  const [streamTools, setStreamTools] = useState<AskResponse["tool_calls"]>([]);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -46,21 +55,37 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
     abortRef.current = ctrl;
 
     setLoading(true);
+    setStreamQuestion(trimmed);
+    setStreamStatus("Thinking...");
+    setStreamText("");
+    setStreamTools([]);
     setErrorBanner(null);
     setLastFailedQuestion(null);
 
+    const handleStreamEvent = (ev: AskStreamEvent) => {
+      if (ev.type === "status") {
+        setStreamStatus(ev.text);
+      } else if (ev.type === "delta") {
+        setStreamStatus("Generating response...");
+        setStreamText((prev) => prev + ev.text);
+      } else if (ev.type === "tool_start") {
+        setStreamStatus(`Running ${ev.name}...`);
+        setStreamText("");
+      } else if (ev.type === "tool_done") {
+        setStreamTools((prev) => [...prev, ev.record]);
+      }
+    };
+
     try {
-      const res = await apiClient.ask(
-        {
-          conversation_id: conversationId ?? undefined,
-          message: trimmed,
-          context: {
-            selected_point: selectedPoint ?? undefined,
-            selected_model: selectedModel,
-          },
+      const payload = {
+        conversation_id: conversationId ?? undefined,
+        message: trimmed,
+        context: {
+          selected_point: selectedPoint ?? undefined,
+          selected_model: selectedModel,
         },
-        ctrl.signal
-      );
+      };
+      const res = await apiClient.ask(payload, ctrl.signal, handleStreamEvent);
       setConversationId(res.conversation_id);
       setTurns((prev) => [
         ...prev,
@@ -84,6 +109,10 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
       }
     } finally {
       setLoading(false);
+      setStreamQuestion(null);
+      setStreamStatus("");
+      setStreamText("");
+      setStreamTools([]);
     }
   };
 
@@ -182,7 +211,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
         blocks.push(
           <div key={`h-${key++}`} className="chat-heading">
             {renderInline(headingMatch[1])}
-          </div>
+        </div>
         );
         continue;
       }
@@ -191,7 +220,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
         blocks.push(
           <div key={`sh-${key++}`} className="chat-heading">
             {trimmed.slice(2, -2)}
-          </div>
+        </div>
         );
         continue;
       }
@@ -220,7 +249,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
         <div className="section-head" style={{ marginBottom: 0 }}>
           <div className="icon-badge teal" aria-hidden="true">
             ✦
-          </div>
+        </div>
           <div>
             <h2>AI Mineral Analyst</h2>
             <span className="section-sub">
@@ -228,7 +257,40 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
                 ? `Context: ${selectedPoint.lat.toFixed(4)}, ${selectedPoint.lon.toFixed(4)} (${selectedModel})`
                 : `Model: ${selectedModel} · click map to set cell context`}
             </span>
-          </div>
+        </div>
+          {loading && streamQuestion && (
+            <div className="chat-bubble-assistant chat-streaming">
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: "0.75rem",
+                  marginBottom: "0.35rem",
+                  color: "var(--accent-bright)",
+                }}
+              >
+                You: {streamQuestion}
+              </div>
+              <div className="stream-status-pill">
+                <span className="stream-pulse" aria-hidden="true" />
+                <span>{streamStatus || "Thinking..."}</span>
+              </div>
+              {streamTools.length > 0 && (
+                <div className="chip-row" style={{ marginTop: "0.35rem" }}>
+                  {streamTools.map((tc, idx) => (
+                    <span key={idx} className="chip chip-present">
+                      ✓ {tc.name} ({tc.duration_ms} ms)
+                    </span>
+                  ))}
+                </div>
+              )}
+              {streamText && (
+                <div className="chat-answer">
+                  {renderFormattedAnswer(streamText)}
+                  <span className="stream-cursor" aria-hidden="true" />
+                </div>
+              )}
+            </div>
+          )}
         </div>
         {turns.length > 0 && (
           <button type="button" className="btn" onClick={handleClear}>
@@ -274,7 +336,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
               <div key={t.id} className="chat-bubble-assistant">
                 <div style={{ fontWeight: 700, fontSize: "0.75rem", marginBottom: "0.35rem", color: "var(--accent-bright)" }}>
                   You: {t.question}
-                </div>
+              </div>
 
                 <div className="chip-row" style={{ marginTop: 0 }}>
                   {g.passed ? (
@@ -288,7 +350,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
                   )}
                   <span className="chip">{resp.model}</span>
                   <span className="chip">{Math.round(resp.timings.total_ms)} ms</span>
-                </div>
+              </div>
 
                 <div className="chat-answer">{renderFormattedAnswer(resp.answer)}</div>
 
@@ -305,9 +367,42 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
                     </ul>
                   </details>
                 )}
-              </div>
+            </div>
             );
           })}
+          {loading && streamQuestion && (
+            <div className="chat-bubble-assistant chat-streaming">
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: "0.75rem",
+                  marginBottom: "0.35rem",
+                  color: "var(--accent-bright)",
+                }}
+              >
+                You: {streamQuestion}
+              </div>
+              <div className="stream-status-pill">
+                <span className="stream-pulse" aria-hidden="true" />
+                <span>{streamStatus || "Thinking..."}</span>
+              </div>
+              {streamTools.length > 0 && (
+                <div className="chip-row" style={{ marginTop: "0.35rem" }}>
+                  {streamTools.map((tc, idx) => (
+                    <span key={idx} className="chip chip-present">
+                      ✓ {tc.name} ({tc.duration_ms} ms)
+                    </span>
+                  ))}
+                </div>
+              )}
+              {streamText && (
+                <div className="chat-answer">
+                  {renderFormattedAnswer(streamText)}
+                  <span className="stream-cursor" aria-hidden="true" />
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {errorBanner && (
@@ -323,7 +418,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
                 Retry
               </button>
             )}
-          </div>
+        </div>
         )}
 
         <form onSubmit={handleAsk}>
@@ -337,7 +432,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
             />
-          </div>
+        </div>
           <div style={{ display: "flex", gap: "0.4rem" }}>
             <button
               type="submit"
@@ -356,7 +451,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
                 Cancel
               </button>
             )}
-          </div>
+        </div>
         </form>
       </div>
     </section>

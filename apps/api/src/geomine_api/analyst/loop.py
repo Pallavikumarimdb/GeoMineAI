@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import FastAPI
@@ -27,6 +28,7 @@ async def run_analyst_turn(
     selected_point: tuple[float, float] | None = None,
     selected_model: str | None = None,
     llm_client: LLMClient | None = None,
+    on_event: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
 ) -> dict[str, Any]:
     """Run one analyst conversation turn with tool execution and groundedness check."""
     t_start = time.perf_counter()
@@ -57,6 +59,29 @@ async def run_analyst_turn(
     draft_answer = ""
     used_model = cfg.resolved_model
 
+    async def emit(ev: dict[str, Any]) -> None:
+        if on_event is not None:
+            await on_event(ev)
+
+    async def call_llm(
+        msgs: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        timeout_s: float,
+    ) -> Any:
+        stream_fn = getattr(client, "stream_complete", None)
+        if on_event is not None and callable(stream_fn):
+
+            async def _on_delta(tok: str) -> None:
+                await emit({"type": "delta", "text": tok})
+
+            return await stream_fn(
+                messages=msgs,
+                tools=tools,
+                timeout_s=timeout_s,
+                on_delta=_on_delta,
+            )
+        return await client.complete(messages=msgs, tools=tools, timeout_s=timeout_s)
+
     for _round in range(cfg.max_rounds):
         elapsed = time.perf_counter() - t_start
         remaining = cfg.total_timeout_s - elapsed
@@ -66,12 +91,9 @@ async def run_analyst_turn(
                 hint="Try a shorter question or inspect cells directly on the map.",
             )
 
+        await emit({"type": "status", "text": "Thinking..." if _round == 0 else "Synthesizing..."})
         t_llm = time.perf_counter()
-        result = await client.complete(
-            messages=messages,
-            tools=TOOL_SCHEMAS,
-            timeout_s=min(cfg.llm_timeout_s, remaining),
-        )
+        result = await call_llm(messages, TOOL_SCHEMAS, min(cfg.llm_timeout_s, remaining))
         llm_ms += (time.perf_counter() - t_llm) * 1000.0
         if result.model:
             used_model = result.model
@@ -99,6 +121,9 @@ async def run_analyst_turn(
         calls_to_run = result.tool_calls[:remaining_calls]
         skipped_calls = result.tool_calls[remaining_calls:]
 
+        for tc in calls_to_run:
+            await emit({"type": "tool_start", "name": tc.name})
+
         t_tools = time.perf_counter()
         executed = await asyncio.gather(
             *[executor.execute(tc.name, tc.arguments_raw) for tc in calls_to_run]
@@ -111,6 +136,7 @@ async def run_analyst_turn(
             tmsg = {"role": "tool", "tool_call_id": tc.id, "content": rec.raw_output}
             messages.append(tmsg)
             new_messages.append(tmsg)
+            await emit({"type": "tool_done", "record": rec.to_public_dict()})
 
         for tc in skipped_calls:
             cap_msg = '{"error":{"code":"tool_call_cap","message":"Max tool calls reached."}}'
@@ -119,68 +145,90 @@ async def run_analyst_turn(
             new_messages.append(tmsg)
     else:
         # Hit max_rounds without a final text answer; force one final text-only completion.
+        await emit({"type": "status", "text": "Finalizing answer..."})
         t_llm = time.perf_counter()
-        result = await client.complete(
-            messages=messages,
-            tools=[],
-            timeout_s=min(
-                cfg.llm_timeout_s, max(1.0, cfg.total_timeout_s - (time.perf_counter() - t_start))
-            ),
+        result = await call_llm(
+            messages,
+            [],
+            min(cfg.llm_timeout_s, max(1.0, cfg.total_timeout_s - (time.perf_counter() - t_start))),
         )
         llm_ms += (time.perf_counter() - t_llm) * 1000.0
         draft_answer = result.content.strip()
 
     all_tool_outputs = session.tool_outputs + new_tool_outputs
     all_user_msgs = session.user_messages + [user_message]
-    grounded: GroundednessResult = check_groundedness(
-        draft_answer,
-        all_tool_outputs,
-        user_messages=all_user_msgs,
-        selected_point=selected_point,
-    )
-
-    final_answer = draft_answer
     repair_rounds = 0
     fallback_used = False
-    if not grounded.passed:
-        repair_rounds = 1
-        repair_prompt = (
-            f"Your draft contained ungrounded numbers not found in tool outputs: "
-            f"{grounded.ungrounded_numbers}. Rewrite your answer using ONLY exact numbers from "
-            f"the tool outputs above, or remove the ungrounded numbers."
-        )
-        repair_messages = messages + [
-            {"role": "assistant", "content": draft_answer},
-            {"role": "user", "content": repair_prompt},
-        ]
-        remaining = max(1.0, cfg.total_timeout_s - (time.perf_counter() - t_start))
-        t_llm = time.perf_counter()
-        repaired = await client.complete(
-            messages=repair_messages,
-            tools=[],
-            timeout_s=min(cfg.llm_timeout_s, remaining),
-        )
-        llm_ms += (time.perf_counter() - t_llm) * 1000.0
-        repaired_text = repaired.content.strip()
-        grounded_repaired = check_groundedness(
-            repaired_text,
-            all_tool_outputs,
-            user_messages=all_user_msgs,
-            selected_point=selected_point,
-        )
-        if grounded_repaired.passed:
-            final_answer = repaired_text
-            grounded = grounded_repaired
-        else:
+
+    if not draft_answer:
+        if records:
             fallback_used = True
             final_answer = build_fallback_answer(records)
             grounded = GroundednessResult(
                 checked=True,
                 passed=False,
-                n_numbers=grounded_repaired.n_numbers,
-                ungrounded_numbers=grounded_repaired.ungrounded_numbers,
-                notes="Repair failed; deterministic fallback returned from verified tool outputs.",
+                n_numbers=0,
+                ungrounded_numbers=[],
+                notes=(
+                    "LLM returned an empty response; deterministic fallback returned "
+                    "from verified tool outputs."
+                ),
             )
+        else:
+            raise AnalystUnavailableError(
+                "The AI analyst returned an empty response.",
+                hint="Upstream LLM returned empty content. Try another model or retry.",
+            )
+    else:
+        grounded = check_groundedness(
+            draft_answer,
+            all_tool_outputs,
+            user_messages=all_user_msgs,
+            selected_point=selected_point,
+        )
+        final_answer = draft_answer
+        if not grounded.passed:
+            repair_rounds = 1
+            await emit({"type": "status", "text": "Verifying and repairing figures..."})
+            repair_prompt = (
+                f"Your draft contained ungrounded numbers not found in tool outputs: "
+                f"{grounded.ungrounded_numbers}. Rewrite your answer using ONLY exact numbers from "
+                f"the tool outputs above, or remove the ungrounded numbers."
+            )
+            repair_messages = messages + [
+                {"role": "assistant", "content": draft_answer},
+                {"role": "user", "content": repair_prompt},
+            ]
+            remaining = max(1.0, cfg.total_timeout_s - (time.perf_counter() - t_start))
+            t_llm = time.perf_counter()
+            repaired = await client.complete(
+                messages=repair_messages,
+                tools=[],
+                timeout_s=min(cfg.llm_timeout_s, remaining),
+            )
+            llm_ms += (time.perf_counter() - t_llm) * 1000.0
+            repaired_text = repaired.content.strip()
+            grounded_repaired = check_groundedness(
+                repaired_text,
+                all_tool_outputs,
+                user_messages=all_user_msgs,
+                selected_point=selected_point,
+            )
+            if grounded_repaired.passed and repaired_text:
+                final_answer = repaired_text
+                grounded = grounded_repaired
+            else:
+                fallback_used = True
+                final_answer = build_fallback_answer(records)
+                grounded = GroundednessResult(
+                    checked=True,
+                    passed=False,
+                    n_numbers=grounded_repaired.n_numbers,
+                    ungrounded_numbers=grounded_repaired.ungrounded_numbers,
+                    notes=(
+                        "Repair failed; deterministic fallback returned from verified tool outputs."
+                    ),
+                )
 
     final_msg = {"role": "assistant", "content": final_answer}
     new_messages.append(final_msg)
