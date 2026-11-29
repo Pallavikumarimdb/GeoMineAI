@@ -79,7 +79,11 @@ make all-dev
 make all
 ```
 
-- **Measured `make all` (`final`, 2 km) runtime**: `86.8s` (with cached GDB raster extraction; cold `features` extraction of all 42 rasters takes ~6 minutes).
+- **Measured `make all` (`final`, 2 km) runtime**:
+  - **Linux Docker container on named volumes** (`geomine_vol_data`, `geomine_vol_artifacts`): **`430.05s` (~7 min 10 s)** total cold run (`download: 0.18s` after initial fetch, `inventory: 52.61s`, `grid: 3.17s`, `labels: 4.72s`, `features: 92.77s`, `baseline: 2.02s`, `train: 221.91s`, `explain: 46.92s`, `evaluate: 4.62s`, `layers: 1.14s`).
+  - **Linux Docker container on Windows bind mounts** (`./data`, `./artifacts`): **`2431.1s` (~40 min 31 s)** due to Docker Desktop Windows bind-mount I/O overhead on 42 GDB raster reads.
+  - **Windows native (cached GDB extraction)**: `86.8s` (cold `features` extraction ~6 min).
+- **Cross-platform reproducibility (Linux Docker vs Windows native)**: Verified bit-for-bit identical on `final` (`2 km`): `counts` (`total_cells=207,886`, `valid_cells=192,573`, `spatial_blocks=96`, `positive_cells=25`), `config_hash` (`2b683cb306f994d4`), `validation.headline`, `pooled`, `buffered_50km`, `lodo`, `cv_summary` (`max abs diff = 0.0`), `labels.parquet` (`exact match`), and `baseline_score` (`max abs diff = 0.0`).
 
 ## AI Mineral Analyst (Optional)
 
