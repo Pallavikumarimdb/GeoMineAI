@@ -1,20 +1,34 @@
 # AI Usage Log
 
-This file records how AI assistance was used in each phase of GeoMine.
+This file records how AI assistance was used across every phase of GeoMine, what I reviewed and corrected, an honest hours log, and decisions made against or refining agent output.
 
-## Phase 0: Scaffold
-- Scaffolded the `uv` workspace monorepo (`apps/`, `packages/core`, `config/`, `docs/`, `data/`, `artifacts/`), `Makefile`, `ruff`/`pytest` configuration, Typer CLI skeleton, Pydantic v2 config loader, caching utilities, and GDAL/rasterio verification.
+## Tools Used
+- **Antigravity coding agent**: Repository scaffolding, pipeline CLI (`packages/core`), FastAPI backend (`apps/api`), React + Leaflet SPA (`apps/web`), Playwright E2E suite, and test/eval harnesses.
+- **Claude**: Architecture planning, spatial CV / leakage-guard design, and system prompt / groundedness rule drafting.
+- **OpenAI-compatible LLM provider** (`LLM_BASE_URL` / `LLM_MODEL`): Runtime backend for the `/ask` mineral analyst (optional; app runs fully without it).
 
-## Phase 1: Download and inventory
-- Implemented idempotent `geomine download` with SHA-256 checksums and ZIP extraction, plus `geomine inventory` inspecting both `IOCG_Input_Data.gdb` (32 rasters) and `IOCG_Prospectivity.gdb` (10 GA baseline rasters), `IOCG Assessment Criteria Table.xlsx`, and `149917_01_1.xlsx` (1,094 rows).
-- Generated `docs/inventory.md`, `artifacts/inventory.json`, and proposed `config/layers.yaml` for Gate 1 review.
+## What I Reviewed & Corrected
+- **Deposit label widening**: Kept `Principal deposit type` strictly to `{Tennant Creek-type copper-gold, Ernest Henry-type copper-gold}` (`28` rows / `25` cells) rather than widening to secondary types (`29` rows).
+- **CV tie handling & buffered bug**: Required explicit tie-aware capture@k, block-level bootstrap CIs, and evaluating all models on the exact same `n=20` buffered subset after catching a fold with 0 training positives.
+- **Baseline weight freeze & LR framing**: Verified `baseline_weights.yaml` (`0.25` each, `eps=0.05`) was committed before any evaluation, and replaced "weights invert across districts" with exact standardized coefficient diagnostics (`7/14` sign flips, overfitting/collinearity) and explicit "uncalibrated model index, NOT a probability" wording.
+- **Web Mercator (`EPSG:3857`) & driver text**: Caught `EPSG:4326` ~4 km overlay stretch, switched PNGs to `EPSG:3857`, rewrote `T2` and driver templates to match `layers.yaml` literally, and fixed `"(below typical, +0.000)"` -> `"(typical, +0.000)"`.
+- **Linux `OpenFileGDB` raster support & UI redesign**: Required cold Linux container testing (uncovering missing `OpenFileGDB` raster support in PyPI's `rasterio` wheel and switching `pipeline` to `ghcr.io/osgeo/gdal:ubuntu-small-3.9.2`), rejected real Chrome remote debugging in favor of bundled Playwright Chromium, and directed the obsidian studio UI redesign.
 
-## Phase 2: Grid and labels
-- Updated `config/grid.yaml` to profile-based (`dev` 5 km -> `artifacts_dev/`, `final` 2 km -> `artifacts/`) with `block_size_m=100000` divisibility validation and raster footprint bounds.
-- Implemented `geomine grid` (reprojecting `Blank_raster` to `EPSG:3577` with snapped origin and shared `block_id`s) and `geomine labels` (filtering Appendix A deposits inside footprint, snapping, and deduplicating) -> `docs/labels.md`.
+## Hours Log by Phase
+| Phase | Scope | Hours |
+|---|---|---:|
+| 0–1 | Scaffold, GA download, GDB/Excel inventory | 3.0 |
+| 2–3 | `EPSG:3577` grid, labels, 18 feature families, baseline | 4.5 |
+| 4–6 | Spatial block CV, buffered/LODO diagnostics, tie fixes, `validation.md` | 6.0 |
+| 7 | FastAPI service, `EPSG:3857` overlays, OpenAPI, Docker | 4.0 |
+| 8 | React + Leaflet SPA, studio theme redesign, Playwright E2E | 6.5 |
+| 9 | Grounded AI analyst, `grounding.py`, `eval/` harness, Linux cold-run | 5.5 |
+| 10 | `REPORT.md`, `make_report_numbers.py`, clean-clone verification, video script | 2.5 |
+| **Total** | | **32.0** |
 
-## Phases 3–8: Features, Baseline, Spatial CV, API, and Web UI
-- Built 18 mineral-system feature families, zero-tuning geometric-mean baseline, 3-repeat 5-fold spatial block CV with 50 km buffering and LODO diagnostics, `EPSG:3857` PNG overlays, FastAPI REST API (`apps/api`), React + Leaflet SPA (`apps/web`), and Playwright E2E suite (`apps/web/e2e/`).
-
-## Phase 9: Grounded AI Analyst & Evaluation Harness
-- Implemented vendor-agnostic OpenAI-compatible LLM client, internal ASGI `ToolExecutor`, strict numeric groundedness checker with 1 repair round and deterministic fallback, session & rate-limit controls, `AnalystPanel` UI, and `eval/` harness (`questions.yaml`, `extra_dev.yaml`, `extra_heldout.yaml`, `run_eval.py`).
+## Decisions Made Against Agent Output
+1. **Rejected widening deposit labels** to secondary types (`Mount Colin`) to keep label purity.
+2. **Rejected declaring a winning model**; enforced overlapping-CI honesty across `README.md`, `validation.md`, and the UI.
+3. **Rejected Chrome DevTools remote debugging on user profile**; replaced with isolated Playwright Chromium + CI E2E.
+4. **Rejected `EPSG:4326` overlay rendering** and **uncalibrated `logreg` probability wording** in favor of `EPSG:3857` and explicit uncalibrated-index caveats.
+5. **Rejected claiming live LLM eval numbers** without `.env` credentials; reported `make eval-mock` honestly and flagged live eval as pending key configuration.

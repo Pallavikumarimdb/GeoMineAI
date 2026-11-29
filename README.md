@@ -1,6 +1,6 @@
 # GeoMine
 
-Mineral prospectivity prototype for iron oxide copper-gold (IOCG) deposits in the **Tennant Creek to Mount Isa** region, northern Australia (`EPSG:3577`, Australian Albers).
+**Track:** Software — Mineral prospectivity prototype and grounded AI analyst for iron oxide copper-gold (IOCG) deposits in the **Tennant Creek to Mount Isa** region, northern Australia (`EPSG:3577`, Australian Albers).
 
 Contains data from Geoscience Australia, licensed under CC BY 4.0.
 
@@ -19,7 +19,9 @@ flowchart LR
     T --> X
     X --> E["evaluate (pooled/buffered/LODO + validation.md)"]
     E --> API["apps/api (FastAPI on :8000)"]
+    API --> ASK["/ask Grounded AI Analyst (ASGI tools + grounding.py)"]
     API --> WEB["apps/web (React + Leaflet SPA served at /)"]
+    WEB --> ASK
 ```
 
 ## Hard Rules & Leakage Guards
@@ -89,11 +91,20 @@ make all
 
 The `/ask` endpoint and Analyst UI panel use any OpenAI-compatible `/chat/completions` provider configured via `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` (see [.env.example](.env.example); default model fallback `gpt-4o-mini` when a key is provided). **The entire map, cell explanation, targets, and validation UI works without an LLM** — if no key/local URL is configured, `/ask` returns HTTP `503` (`analyst_unavailable`) and the rest of the app remains fully usable. See [docs/analyst.md](docs/analyst.md).
 
+## Limitations & Next Week
+
+- **Limitations**: Positive-unlabelled labels (`25` positive cells in `8` blocks across `2` districts); `0` = "no evidence" conflates true absence with missing survey coverage (tracked via `confidence` = data coverage); `logreg` does not transfer across districts; `baseline` inputs are GA criterion layers; live LLM eval is pending `.env` key configuration.
+- **Next week**: Run 3-repeat live LLM and held-out evaluations; add district-balanced target quotas to `/targets`; test spatial-regularized GAMs / PU bagging; cache per-family intermediate rasters.
+
 ## Documentation
 
+- [Project Report](REPORT.md) & [Generated Report Numbers](docs/report_numbers.md)
 - [Design Decisions](docs/decisions.md)
 - [Data Inventory](docs/inventory.md)
 - [Deposit Labels](docs/labels.md)
 - [Feature Summary](docs/features.md)
 - [Validation Report](docs/validation.md)
 - [Artifacts Contract](docs/artifacts.md)
+- [AI Analyst Architecture & Eval](docs/analyst.md)
+- [AI Usage Log](AI_USAGE.md)
+- [Demo Video Script](docs/video_script.md)
