@@ -222,16 +222,28 @@ def build_ci_artifacts(art_dir: Path) -> None:
     val_models = [
         {
             "model": "baseline",
-            "roc_auc": 0.898,
-            "roc_auc_ci95": [0.79, 0.96],
-            "capture_at_10": 0.8,
+            "auc": 0.898,
+            "auc_block_ci": [0.79, 0.96],
+            "capture_10": 0.8,
+            "capture_10_block_ci": [0.6, 0.95],
         },
         {
             "model": "ga_comprehensive",
-            "roc_auc": 0.875,
-            "roc_auc_ci95": [0.75, 0.95],
-            "capture_at_10": 0.6,
+            "auc": 0.875,
+            "auc_block_ci": [0.75, 0.95],
+            "capture_10": 0.6,
+            "capture_10_block_ci": [0.4, 0.8],
         },
+    ]
+    lodo_transfers = [
+        {
+            "model": "baseline",
+            "transfer": "Tennant Creek -> Cloncurry",
+            "auc": 0.86,
+            "auc_block_ci": [0.72, 0.95],
+            "capture_10": 0.75,
+            "capture_10_block_ci": [0.5, 0.9],
+        }
     ]
     meta = {
         "profile": "synthetic",
@@ -256,9 +268,12 @@ def build_ci_artifacts(art_dir: Path) -> None:
         ],
         "validation": {
             "headline": {
+                "primary_model": "baseline",
+                "scheme": "Pooled 100 km spatial block CV",
                 "n_deposits": 25,
                 "n_blocks": 8,
                 "auc": 0.898,
+                "auc_block_ci": [0.79, 0.96],
                 "capture_10": 0.8,
                 "caveat": "Indicative only; 95% block CIs overlap.",
             },
@@ -269,7 +284,10 @@ def build_ci_artifacts(art_dir: Path) -> None:
                 "n_blocks": 8,
                 "models": val_models,
             },
-            "lodo": {"n_deposits": 25, "n_blocks": 8, "models": val_models},
+            "lodo": {
+                "indicative_note": "Indicative only (2 districts).",
+                "transfers": lodo_transfers,
+            },
         },
         "limitations": ["Synthetic CI fixture."],
         "licence": "CC BY 4.0",
