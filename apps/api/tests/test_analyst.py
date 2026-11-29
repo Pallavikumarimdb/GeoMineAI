@@ -9,7 +9,6 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-
 from geomine_api.analyst.config import AnalystConfig
 from geomine_api.analyst.grounding import check_groundedness
 from geomine_api.analyst.llm import (

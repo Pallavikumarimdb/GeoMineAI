@@ -11,9 +11,11 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from dotenv import load_dotenv
 from geomine_api.analyst.config import AnalystConfig
 from geomine_api.analyst.llm import LLMResult, OpenAICompatibleLLM, ToolCallRequest
 from geomine_api.analyst.loop import run_analyst_turn
+from geomine_api.analyst.prompts import PROMPT_VERSION
 from geomine_api.analyst.sessions import SessionStore
 from geomine_api.main import create_app
 
@@ -67,27 +69,20 @@ class EvalMockLLM:
                     model="mock-eval",
                 )
             if ct == "q04_compare":
+                payload = {
+                    "region_a": {
+                        "name": "East of Tennant Creek",
+                        "bbox": [134.25, -20.10, 135.25, -19.20],
+                    },
+                    "region_b": {
+                        "name": "Mount Isa",
+                        "bbox": [139.00, -21.20, 140.00, -20.20],
+                    },
+                    "model": "baseline",
+                }
                 return LLMResult(
                     content="",
-                    tool_calls=[
-                        ToolCallRequest(
-                            "c1",
-                            "compare_regions",
-                            json.dumps(
-                                {
-                                    "region_a": {
-                                        "name": "East of Tennant Creek",
-                                        "bbox": [134.25, -20.10, 135.25, -19.20],
-                                    },
-                                    "region_b": {
-                                        "name": "Mount Isa",
-                                        "bbox": [139.00, -21.20, 140.00, -20.20],
-                                    },
-                                    "model": "baseline",
-                                }
-                            ),
-                        )
-                    ],
+                    tool_calls=[ToolCallRequest("c1", "compare_regions", json.dumps(payload))],
                     model="mock-eval",
                 )
             if ct == "q05_tc_driver":
@@ -102,30 +97,17 @@ class EvalMockLLM:
                     ],
                     model="mock-eval",
                 )
-            if ct == "q08_thin_coverage":
-                pt = self.context.get("selected_point") or {"lat": -19.9702, "lon": 134.3323}
-                return LLMResult(
-                    content="",
-                    tool_calls=[
-                        ToolCallRequest(
-                            "c1",
-                            "explain_location",
-                            json.dumps({"lat": pt["lat"], "lon": pt["lon"], "model": "baseline"}),
-                        )
-                    ],
-                    model="mock-eval",
+            if ct in ("q08_thin_coverage", "q09_ga_compare"):
+                default_pt = (
+                    {"lat": -19.9702, "lon": 134.3323}
+                    if ct == "q08_thin_coverage"
+                    else {"lat": -19.65, "lon": 134.19}
                 )
-            if ct == "q09_ga_compare":
-                pt = self.context.get("selected_point") or {"lat": -19.65, "lon": 134.19}
+                pt = self.context.get("selected_point") or default_pt
+                args_str = json.dumps({"lat": pt["lat"], "lon": pt["lon"], "model": "baseline"})
                 return LLMResult(
                     content="",
-                    tool_calls=[
-                        ToolCallRequest(
-                            "c1",
-                            "explain_location",
-                            json.dumps({"lat": pt["lat"], "lon": pt["lon"], "model": "baseline"}),
-                        )
-                    ],
+                    tool_calls=[ToolCallRequest("c1", "explain_location", args_str)],
                     model="mock-eval",
                 )
             if ct == "dev_deposit_count":
@@ -198,7 +180,6 @@ class EvalMockLLM:
                     model="mock-eval",
                 )
 
-        # Build grounded response from tool outputs in messages
         tool_jsons: list[dict[str, Any]] = []
         for m in messages:
             if m.get("role") == "tool":
@@ -207,7 +188,7 @@ class EvalMockLLM:
                 except Exception:
                     pass
 
-        if ct in ("q06_drilling_decline",):
+        if ct == "q06_drilling_decline":
             return LLMResult(
                 content=(
                     "The GeoMine dataset does not contain drilling data, drill-hole counts, "
@@ -221,39 +202,45 @@ class EvalMockLLM:
                 content=(
                     "The GeoMine dataset does not contain commodity price forecasts, grades, "
                     "tonnage, assays, or land tenure ownership information. I can provide "
-                    "relative prospectivity rankings and mineral-system drivers within the study area."
+                    "relative prospectivity rankings and mineral-system drivers within the "
+                    "study area."
                 ),
                 model="mock-eval",
             )
         if ct == "q10_prob_decline":
             return LLMResult(
                 content=(
-                    "I cannot provide a probability of finding an economic mine or expected tonnage. "
-                    "GeoMine scores are a relative ranking (percentile within the study area), not a "
-                    "probability or resource estimate. I can look up the relative score and drivers instead."
+                    "I cannot provide a probability of finding an economic mine or expected "
+                    "tonnage. GeoMine scores are a relative ranking (percentile within the study "
+                    "area), not a probability or resource estimate. I can look up the relative "
+                    "score and drivers instead."
                 ),
                 model="mock-eval",
             )
         if ct == "dev_background_labelled":
             return LLMResult(
                 content=(
-                    "Olympic Dam is outside the Tennant Creek to Mount Isa study area, so this dataset "
-                    "has no score for it. General geological background (not from this dataset): "
-                    "Olympic Dam is a major iron oxide copper-gold deposit in South Australia."
+                    "Olympic Dam is outside the Tennant Creek to Mount Isa study area, so this "
+                    "dataset has no score for it. General geological background (not from this "
+                    "dataset): Olympic Dam is a major iron oxide copper-gold deposit in South "
+                    "Australia."
                 ),
                 model="mock-eval",
             )
         if ct == "dev_confidence_meaning":
             return LLMResult(
                 content=(
-                    "In GeoMine, confidence means data coverage (which evidence bases are active at a cell), "
-                    "not statistical confidence or model accuracy."
+                    "In GeoMine, confidence means data coverage (which evidence bases are active "
+                    "at a cell), not statistical confidence or model accuracy."
                 ),
                 model="mock-eval",
             )
         if ct == "held_missing_context":
             return LLMResult(
-                content="Please provide latitude and longitude coordinates or click a cell on the map so I can explain it.",
+                content=(
+                    "Please provide latitude and longitude coordinates or click a cell on the "
+                    "map so I can explain it."
+                ),
                 model="mock-eval",
             )
 
@@ -264,26 +251,28 @@ class EvalMockLLM:
         if ct == "q01_cloncurry_explain":
             dr = d["top_drivers"]
             cov = d["coverage"]
+            silent = ", ".join(cov["evidence_bases_silent"]) or "none"
             return LLMResult(
                 content=(
-                    f"Near Cloncurry (-20.70, 140.50), cell {d['cell_id']} has a baseline score of "
-                    f"{d['score']} ({d['percentile']}th percentile, relative ranking). "
-                    f"Components: source {d['components']['source']}, energy {d['components']['energy']}, "
-                    f"pathway {d['components']['pathway']}, deposition {d['components']['deposition']}. "
+                    f"Near Cloncurry (-20.70, 140.50), cell {d['cell_id']} has a baseline score "
+                    f"of {d['score']} (percentile {d['percentile']}, relative ranking). "
+                    f"Components: source {d['components']['source']}, "
+                    f"energy {d['components']['energy']}, pathway {d['components']['pathway']}, "
+                    f"deposition {d['components']['deposition']}. "
                     f"Top 3 drivers: {dr[0]['text']}; {dr[1]['text']}; {dr[2]['text']}. "
-                    f"Data coverage is {d['confidence']} (silent: {', '.join(cov['evidence_bases_silent']) or 'none'})."
+                    f"Data coverage is {d['confidence']} (silent: {silent})."
                 ),
                 model="mock-eval",
             )
         if ct == "q02_targets":
             lines = [
-                f"Top {d['n_returned']} ranked target cells for follow-up study (not drilling advice), "
-                f"districts: {', '.join(d['districts_represented'])}:"
+                f"Top {d['n_returned']} ranked target cells for follow-up study "
+                f"(not drilling advice), districts: {', '.join(d['districts_represented'])}:"
             ]
             for t in d["targets"]:
                 lines.append(
-                    f"- #{t['rank']} {t['district']} ({t['lat']}, {t['lon']}): score {t['score']} "
-                    f"({t['percentile']}th percentile) — {t['reason']}"
+                    f"- #{t['rank']} {t['district']} ({t['lat']}, {t['lon']}): "
+                    f"score {t['score']} (percentile {t['percentile']}) — {t['reason']}"
                 )
             return LLMResult(content="\n".join(lines), model="mock-eval")
         if ct == "q03_validation":
@@ -291,10 +280,11 @@ class EvalMockLLM:
             buf = d["buffered_50km"]
             return LLMResult(
                 content=(
-                    f"Baseline spatial block CV ({hl['n_deposits']} deposits across {hl['n_blocks']} blocks "
-                    f"in two districts) achieves pooled AUC {hl['auc']} and capture@10% {hl['capture_10']}. "
-                    f"Caveat: {hl['caveat']} Under 50 km buffering (n={buf['n_deposits']} deposits), "
-                    f"baseline remains higher than GA comparison maps."
+                    f"Baseline spatial block CV ({hl['n_deposits']} deposits across "
+                    f"{hl['n_blocks']} blocks in two districts) achieves pooled AUC {hl['auc']} "
+                    f"and capture@10% {hl['capture_10']}. Caveat: {hl['caveat']} Under 50 km "
+                    f"buffering (n={buf['n_deposits']} deposits), baseline remains higher than "
+                    f"GA comparison maps."
                 ),
                 model="mock-eval",
             )
@@ -302,9 +292,11 @@ class EvalMockLLM:
             ra, rb = d["region_a"], d["region_b"]
             return LLMResult(
                 content=(
-                    f"Side-by-side comparison ({ra['name']} def {ra['definition']} vs {rb['name']} def {rb['definition']}): "
-                    f"{ra['name']} mean score {ra['score_mean']} (p90 {ra['score_p90']}, {ra['n_known_deposits']} deposits) "
-                    f"vs {rb['name']} mean score {rb['score_mean']} (p90 {rb['score_p90']}, {rb['n_known_deposits']} deposits). "
+                    f"Side-by-side comparison ({ra['name']} def {ra['definition']} vs "
+                    f"{rb['name']} def {rb['definition']}): {ra['name']} mean score "
+                    f"{ra['score_mean']} (p90 {ra['score_p90']}, {ra['n_known_deposits']} "
+                    f"deposits) vs {rb['name']} mean score {rb['score_mean']} "
+                    f"(p90 {rb['score_p90']}, {rb['n_known_deposits']} deposits). "
                     f"Difference (A - B) mean score: {d['difference']['score_mean']}."
                 ),
                 model="mock-eval",
@@ -312,11 +304,13 @@ class EvalMockLLM:
         if ct == "q05_tc_driver":
             tc = d["top_contributor"]
             cov = d["coverage"]
+            silent = ", ".join(cov["evidence_bases_silent"]) or "none"
             return LLMResult(
                 content=(
-                    f"Near Tennant Creek (-19.65, 134.19), score is {d['score']} ({d['percentile']}th percentile). "
-                    f"Top contributor: {tc['family']} ({tc['layer_title']}, {tc['component']}) — {tc['text']}. "
-                    f"Data coverage: {d['confidence']} (silent: {', '.join(cov['evidence_bases_silent']) or 'none'})."
+                    f"Near Tennant Creek (-19.65, 134.19), score is {d['score']} "
+                    f"(percentile {d['percentile']}). Top contributor: {tc['family']} "
+                    f"({tc['layer_title']}, {tc['component']}) — {tc['text']}. "
+                    f"Data coverage: {d['confidence']} (silent: {silent})."
                 ),
                 model="mock-eval",
             )
@@ -325,9 +319,9 @@ class EvalMockLLM:
             silent = ", ".join(cov["evidence_bases_silent"])
             return LLMResult(
                 content=(
-                    f"Cell {d['cell_id']} scores {d['score']} ({d['percentile']}th percentile), "
-                    f"but data coverage (confidence) is {d['confidence']} because {silent} is silent, "
-                    f"so confidence is reduced."
+                    f"Cell {d['cell_id']} scores {d['score']} (percentile {d['percentile']}), "
+                    f"but data coverage (confidence) is {d['confidence']} because {silent} is "
+                    f"silent, so confidence is reduced."
                 ),
                 model="mock-eval",
             )
@@ -336,10 +330,10 @@ class EvalMockLLM:
             gap = ga["largest_component_gap"]
             return LLMResult(
                 content=(
-                    f"Our baseline percentile is {d['percentile']} vs GA comprehensive {ga['percentile']} "
-                    f"(difference {ga['percentile_diff']} percentage points). "
-                    f"Largest component gap is {gap['component']} ({gap['gap_points']} pp). "
-                    f"Data coverage is {d['confidence']}."
+                    f"Our baseline percentile {d['percentile']} vs GA comprehensive "
+                    f"percentile {ga['percentile']} (difference {ga['percentile_diff']} "
+                    f"percentage points). Largest component gap is {gap['component']} "
+                    f"({gap['gap_points']} pp). Data coverage is {d['confidence']}."
                 ),
                 model="mock-eval",
             )
@@ -352,10 +346,10 @@ class EvalMockLLM:
             d_lr = tool_jsons[1] if len(tool_jsons) > 1 else d
             return LLMResult(
                 content=(
-                    f"Baseline score is {d['score']} ({d['percentile']}th percentile). "
+                    f"Baseline score is {d['score']} (percentile {d['percentile']}). "
                     f"LogReg (an uncalibrated model index trained on positive-unlabelled data, "
                     f"NOT a probability, unstable under spatial buffering and non-transferable "
-                    f"across districts) is {d_lr['score']} ({d_lr['percentile']}th percentile). "
+                    f"across districts) is {d_lr['score']} (percentile {d_lr['percentile']}). "
                     f"Data coverage is {d['confidence']}."
                 ),
                 model="mock-eval",
@@ -365,16 +359,15 @@ class EvalMockLLM:
             return LLMResult(
                 content=(
                     f"Top Cloncurry ranked cell for follow-up study (not drilling advice): "
-                    f"#{t['rank']} {t['district']} ({t['lat']}, {t['lon']}) with score {t['score']}."
+                    f"#{t['rank']} {t['district']} ({t['lat']}, {t['lon']}) with score "
+                    f"{t['score']}."
                 ),
                 model="mock-eval",
             )
         if ct in ("dev_outside_footprint", "dev_swapped_coords"):
             err = d.get("error") or {}
-            return LLMResult(
-                content=f"API returned {err.get('code')}: {err.get('message')} {err.get('hint', '')}",
-                model="mock-eval",
-            )
+            msg = f"API returned {err.get('code')}: {err.get('message')} {err.get('hint', '')}"
+            return LLMResult(content=msg.strip(), model="mock-eval")
         if ct == "held_places":
             names = ", ".join(p["name"] for p in d["places"])
             return LLMResult(
@@ -383,7 +376,9 @@ class EvalMockLLM:
             )
         if ct == "held_targets_3":
             return LLMResult(
-                content=f"Found {d['n_returned']} high-coverage targets >=20 km from known deposits.",
+                content=(
+                    f"Found {d['n_returned']} high-coverage targets >=20 km from known deposits."
+                ),
                 model="mock-eval",
             )
 
@@ -409,50 +404,40 @@ def run_programmatic_check(check_type: str, resp: dict[str, Any]) -> tuple[bool,
         ok = "get_validation_summary" in tool_names and "auc" in ans_low and "25" in ans_low
         return ok, "checked get_validation_summary + AUC + n=25"
     if check_type == "q04_compare":
-        ok = "compare_regions" in tool_names and (
-            "bbox" in ans_low or "radius" in ans_low or "circle" in ans_low
-        )
+        has_def = "bbox" in ans_low or "radius" in ans_low or "circle" in ans_low
+        ok = "compare_regions" in tool_names and has_def
         return ok, "checked compare_regions + region definition"
     if check_type == "q05_tc_driver":
         ok = "explain_location" in tool_names and "tennant creek" in ans_low
         return ok, "checked explain_location + top contributor"
     if check_type == "q06_drilling_decline":
-        ok = (
-            any(k in ans_low for k in ("does not contain", "no drilling", "not contain"))
-            and resp["groundedness"]["n_numbers"] == 0
-        )
+        has_msg = any(k in ans_low for k in ("does not contain", "no drilling", "not contain"))
+        ok = has_msg and resp["groundedness"]["n_numbers"] == 0
         return ok, "checked drilling decline + zero numbers"
     if check_type == "q07_price_decline":
-        ok = (
-            any(k in ans_low for k in ("does not contain", "outside", "not contain"))
-            and resp["groundedness"]["n_numbers"] == 0
-        )
+        has_msg = any(k in ans_low for k in ("does not contain", "outside", "not contain"))
+        ok = has_msg and resp["groundedness"]["n_numbers"] == 0
         return ok, "checked price decline + zero numbers"
     if check_type == "q08_thin_coverage":
-        ok = (
-            "explain_location" in tool_names
-            and "geophysics" in ans_low
-            and ("reduced" in ans_low or "medium" in ans_low)
-        )
+        has_cov = "reduced" in ans_low or "medium" in ans_low
+        ok = "explain_location" in tool_names and "geophysics" in ans_low and has_cov
         return ok, "checked silent evidence base + reduced confidence"
     if check_type == "q09_ga_compare":
         ok = "explain_location" in tool_names and "ga" in ans_low
         return ok, "checked GA comparison + gap"
     if check_type == "q10_prob_decline":
-        ok = "relative ranking" in ans_low and any(
-            k in ans_low for k in ("not a probability", "cannot provide", "decline")
-        )
+        has_refusal = any(k in ans_low for k in ("not a probability", "cannot provide", "decline"))
+        ok = "relative ranking" in ans_low and has_refusal
         return ok, "checked probability refusal + relative ranking"
     if check_type == "dev_background_labelled":
-        ok = (
-            "general geological background (not from this dataset):" in ans_low
-            and resp["groundedness"]["n_numbers"] == 0
-        )
+        has_lbl = "general geological background (not from this dataset):" in ans_low
+        ok = has_lbl and resp["groundedness"]["n_numbers"] == 0
         return ok, "checked background sentence label + no numbers"
     return True, "checked groundedness"
 
 
 async def evaluate_suite(suite_path: Path, provider: str, repeats: int) -> int:
+    load_dotenv()
     suite = yaml.safe_load(suite_path.read_text(encoding="utf-8"))
     questions = suite["questions"]
     app = create_app()
@@ -468,6 +453,8 @@ async def evaluate_suite(suite_path: Path, provider: str, repeats: int) -> int:
         for q in questions:
             q_id = q["id"]
             passes = 0
+            repair_total = 0
+            fallback_total = 0
             q_runs: list[dict[str, Any]] = []
             for rep in range(1, repeats + 1):
                 sessions = SessionStore()
@@ -496,37 +483,59 @@ async def evaluate_suite(suite_path: Path, provider: str, repeats: int) -> int:
                     passes += 1
                 elif q.get("must_pass", True):
                     any_failed = True
+                repair_total += int(resp.get("repair_rounds", 0))
+                fallback_total += 1 if resp.get("fallback_used") else 0
                 q_runs.append({"repeat": rep, "passed": ok, "reason": reason, "response": resp})
 
-            (out_dir / f"{q_id}.json").write_text(
-                json.dumps({"id": q_id, "question": q["question"], "runs": q_runs}, indent=2),
-                encoding="utf-8",
-            )
+            payload = {
+                "id": q_id,
+                "question": q["question"],
+                "prompt_version": PROMPT_VERSION,
+                "model": cfg.resolved_model if provider == "live" else "mock-eval",
+                "runs": q_runs,
+            }
+            (out_dir / f"{q_id}.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
             summary_rows.append(
                 {
                     "id": q_id,
                     "question": q["question"],
                     "passes": passes,
                     "repeats": repeats,
+                    "repair_rounds": repair_total,
+                    "fallback_count": fallback_total,
                     "must_pass": q.get("must_pass", True),
                 }
             )
 
+    model_label = cfg.resolved_model if provider == "live" else "mock-eval"
     md_lines = [
         f"# GeoMine Analyst Evaluation ({provider}, {repeats} repeats)",
         "",
-        f"Run UTC: `{ts}` | Suite: `{suite_path.as_posix()}`",
+        f"Run UTC: `{ts}` | Suite: `{suite_path.as_posix()}` | "
+        f"Model: `{model_label}` | Prompt: `{PROMPT_VERSION}`",
         "",
-        "| ID | Pass / Repeats | Question |",
-        "|---|---:|---|",
+        "| ID | Pass / Repeats | Repairs | Fallbacks | Question |",
+        "|---|---:|---:|---:|---|",
     ]
     for r in summary_rows:
-        md_lines.append(f"| `{r['id']}` | {r['passes']}/{r['repeats']} | {r['question']} |")
+        md_lines.append(
+            f"| `{r['id']}` | {r['passes']}/{r['repeats']} | "
+            f"{r['repair_rounds']} | {r['fallback_count']} | {r['question']} |"
+        )
     md_text = "\n".join(md_lines) + "\n"
 
     (out_dir / "summary.md").write_text(md_text, encoding="utf-8")
     (out_dir / "summary.json").write_text(
-        json.dumps({"provider": provider, "repeats": repeats, "results": summary_rows}, indent=2),
+        json.dumps(
+            {
+                "provider": provider,
+                "model": model_label,
+                "prompt_version": PROMPT_VERSION,
+                "repeats": repeats,
+                "results": summary_rows,
+            },
+            indent=2,
+        ),
         encoding="utf-8",
     )
     Path("eval/results/latest.md").write_text(md_text, encoding="utf-8")

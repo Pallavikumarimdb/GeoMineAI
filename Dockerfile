@@ -33,6 +33,7 @@ COPY --from=web-builder /web/dist /app/static
 COPY config /app/config
 
 ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
     ARTIFACTS_DIR=/app/artifacts \
     CONFIG_DIR=/app/config \
     DATA_DIR=/app/data \
@@ -64,6 +65,7 @@ RUN uv venv /app/.venv && \
     uv pip install --no-cache --no-binary rasterio "./packages/core[pipeline]"
 
 ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
     ARTIFACTS_DIR=/app/artifacts \
     CONFIG_DIR=/app/config \
     DATA_DIR=/app/data

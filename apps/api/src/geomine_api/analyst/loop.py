@@ -12,7 +12,7 @@ from geomine_api.analyst.config import AnalystConfig
 from geomine_api.analyst.fallback import build_fallback_answer
 from geomine_api.analyst.grounding import GroundednessResult, check_groundedness
 from geomine_api.analyst.llm import AnalystUnavailableError, LLMClient, OpenAICompatibleLLM
-from geomine_api.analyst.prompts import SYSTEM_PROMPT
+from geomine_api.analyst.prompts import PROMPT_VERSION, SYSTEM_PROMPT
 from geomine_api.analyst.sessions import SessionState, SessionStore
 from geomine_api.analyst.tools import TOOL_SCHEMAS, ToolCallRecord, ToolExecutor
 
@@ -113,9 +113,7 @@ async def run_analyst_turn(
             new_messages.append(tmsg)
 
         for tc in skipped_calls:
-            cap_msg = (
-                '{"error":{"code":"tool_call_cap","message":"Max tool calls reached."}}'
-            )
+            cap_msg = '{"error":{"code":"tool_call_cap","message":"Max tool calls reached."}}'
             tmsg = {"role": "tool", "tool_call_id": tc.id, "content": cap_msg}
             messages.append(tmsg)
             new_messages.append(tmsg)
@@ -142,7 +140,10 @@ async def run_analyst_turn(
     )
 
     final_answer = draft_answer
+    repair_rounds = 0
+    fallback_used = False
     if not grounded.passed:
+        repair_rounds = 1
         repair_prompt = (
             f"Your draft contained ungrounded numbers not found in tool outputs: "
             f"{grounded.ungrounded_numbers}. Rewrite your answer using ONLY exact numbers from "
@@ -171,6 +172,7 @@ async def run_analyst_turn(
             final_answer = repaired_text
             grounded = grounded_repaired
         else:
+            fallback_used = True
             final_answer = build_fallback_answer(records)
             grounded = GroundednessResult(
                 checked=True,
@@ -197,6 +199,9 @@ async def run_analyst_turn(
             "notes": grounded.notes,
         },
         "model": used_model,
+        "prompt_version": PROMPT_VERSION,
+        "repair_rounds": repair_rounds,
+        "fallback_used": fallback_used,
         "timings": {
             "llm_ms": round(llm_ms, 1),
             "tools_ms": round(tools_ms, 1),

@@ -122,16 +122,34 @@ def run_all(
     profile: str | None = typer.Option(None, "--profile", help="Grid profile: dev or final."),
 ) -> None:
     """Run the full end-to-end GeoMine pipeline."""
-    download(force=force)
-    inventory(force=force)
-    grid(force=force, profile=profile)
-    labels(force=force, profile=profile)
-    features(force=force, profile=profile)
-    baseline(force=force, profile=profile)
-    train(force=force, profile=profile)
-    explain(profile=profile)
-    evaluate(profile=profile)
-    layers(profile=profile)
+    import time
+
+    steps: list[tuple[str, object]] = [
+        ("download", lambda: download(force=force)),
+        ("inventory", lambda: inventory(force=force)),
+        ("grid", lambda: grid(force=force, profile=profile)),
+        ("labels", lambda: labels(force=force, profile=profile)),
+        ("features", lambda: features(force=force, profile=profile)),
+        ("baseline", lambda: baseline(force=force, profile=profile)),
+        ("train", lambda: train(force=force, profile=profile)),
+        ("explain", lambda: explain(profile=profile)),
+        ("evaluate", lambda: evaluate(profile=profile)),
+        ("layers", lambda: layers(profile=profile)),
+    ]
+    timings: list[tuple[str, float]] = []
+    t_total = time.perf_counter()
+    for name, fn in steps:
+        t0 = time.perf_counter()
+        fn()  # type: ignore[operator]
+        dt = time.perf_counter() - t0
+        timings.append((name, dt))
+        typer.echo(f"[timing] {name}: {dt:.2f}s")
+
+    total_dt = time.perf_counter() - t_total
+    typer.echo("[timing] Summary:")
+    for name, dt in timings:
+        typer.echo(f"  {name:<12} {dt:>8.2f}s")
+    typer.echo(f"  {'total':<12} {total_dt:>8.2f}s")
 
 
 if __name__ == "__main__":

@@ -20,5 +20,8 @@ Thumbs.db
 # Node / Web build
 node_modules/
 apps/web/dist/
+apps/web/test-results/
+apps/web/playwright-report/
+*.log
 
 

@@ -16,10 +16,11 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "function": {
             "name": "get_cell_score",
             "description": (
-                "Get the prospectivity score, study-area percentile, 4 component scores, and data-coverage "
-                "confidence at a lat/lon coordinate. Never includes GA comparison maps. Use for quick "
-                "score lookups; use explain_location when drivers or GA comparisons are needed. "
-                "Do NOT use for drilling, grades, tonnage, tenure, or probabilities."
+                "Get the prospectivity score, study-area percentile, 4 component scores, and "
+                "data-coverage confidence at a lat/lon coordinate. Never includes GA comparison "
+                "maps. Use for quick score lookups; use explain_location when drivers or GA "
+                "comparisons are needed. Do NOT use for drilling, grades, tonnage, tenure, or "
+                "probabilities."
             ),
             "parameters": {
                 "type": "object",
@@ -33,7 +34,10 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
                         "type": "string",
                         "enum": ["baseline", "logreg"],
                         "default": "baseline",
-                        "description": "Primary is 'baseline'. 'logreg' is an uncalibrated comparator index.",
+                        "description": (
+                            "Primary is 'baseline'. 'logreg' is an uncalibrated model index "
+                            "trained on positive-unlabelled data, NOT a probability."
+                        ),
                     },
                 },
                 "required": ["lat", "lon"],
@@ -45,10 +49,11 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "function": {
             "name": "explain_location",
             "description": (
-                "Get full explanation for a lat/lon cell: score, percentile, components, top_contributor, "
-                "3 top_drivers, limiting_factors, evidence-base coverage (present/silent), nearest known "
-                "deposit, caveats, and GA map comparison. Use whenever explaining why a cell scores high/low, "
-                "checking coverage, or comparing against GA maps. Do NOT use for drilling or resource estimates."
+                "Get full explanation for a lat/lon cell: score, percentile, components, "
+                "top_contributor, 3 top_drivers, limiting_factors, evidence-base coverage "
+                "(present/silent), nearest known deposit, caveats, and GA map comparison. Use "
+                "whenever explaining why a cell scores high/low, checking coverage, or comparing "
+                "against GA maps. Do NOT use for drilling or resource estimates."
             ),
             "parameters": {
                 "type": "object",
@@ -70,9 +75,10 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "function": {
             "name": "find_targets",
             "description": (
-                "Find top-ranked non-overlapping exploration target cells filtered by distance from known "
-                "deposits, inter-target spacing, optional bbox, and minimum coverage. Targets are ranked "
-                "cells for follow-up study, NOT drill recommendations. Do NOT use for drill budgets or assays."
+                "Find top-ranked non-overlapping exploration target cells filtered by distance "
+                "from known deposits, inter-target spacing, optional bbox, and minimum coverage. "
+                "Targets are ranked cells for follow-up study, NOT drill recommendations. Do NOT "
+                "use for drill budgets or assays."
             ),
             "parameters": {
                 "type": "object",
@@ -113,9 +119,10 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "function": {
             "name": "compare_regions",
             "description": (
-                "Compare prospectivity statistics between two geographic regions (each specified by either "
-                "{name, bbox: [minlon, minlat, maxlon, maxlat]} or {name, lat, lon, radius_km}). "
-                "Echoes each region's resolved definition so it can be stated in the answer."
+                "Compare prospectivity statistics between two geographic regions (each specified "
+                "by either {name, bbox: [minlon, minlat, maxlon, maxlat]} or {name, lat, lon, "
+                "radius_km}). Echoes each region's resolved definition so it can be stated in the "
+                "answer."
             ),
             "parameters": {
                 "type": "object",
@@ -165,9 +172,9 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "function": {
             "name": "get_validation_summary",
             "description": (
-                "Get model validation metrics (spatial block CV AUC, capture@5/10/20, 50 km buffered CV, "
-                "leave-one-district-out, n deposits, n blocks, limitations). Use when asked how well the "
-                "model works or how it compares to GA maps in validation."
+                "Get model validation metrics (spatial block CV AUC, capture@5/10/20, 50 km "
+                "buffered CV, leave-one-district-out, n deposits, n blocks, limitations). Use "
+                "when asked how well the model works or how it compares to GA maps in validation."
             ),
             "parameters": {"type": "object", "properties": {}},
         },
@@ -177,8 +184,9 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "function": {
             "name": "list_places",
             "description": (
-                "List reference towns in the study area with approximate lat/lon centres (e.g. Tennant Creek, "
-                "Cloncurry, Mount Isa). Note that returned coordinates are approximate town centres."
+                "List reference towns in the study area with approximate lat/lon centres (e.g. "
+                "Tennant Creek, Cloncurry, Mount Isa). Note that returned coordinates are "
+                "approximate town centres."
             ),
             "parameters": {"type": "object", "properties": {}},
         },
@@ -359,7 +367,8 @@ class ToolExecutor:
                     }
                 )
             return json.dumps(
-                {"count": len(compact_deps), "deposits": compact_deps}, separators=(",", ":")
+                {"count": len(compact_deps), "deposits": compact_deps},
+                separators=(",", ":"),
             )
 
         return json.dumps(data, separators=(",", ":"))

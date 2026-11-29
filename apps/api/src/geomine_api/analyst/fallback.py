@@ -28,7 +28,7 @@ def build_fallback_answer(records: list[ToolCallRecord]) -> str:
             cell_id = data.get("cell_id")
             lines.append(
                 f"- Cell {cell_id} ({data.get('model')}): score {score}, "
-                f"{pct}th percentile (relative ranking, not a probability), data coverage: {conf}."
+                f"percentile {pct} (relative ranking, not a probability), data coverage: {conf}."
             )
             cov = data.get("coverage") or {}
             silent = cov.get("evidence_bases_silent") or []
@@ -47,7 +47,7 @@ def build_fallback_answer(records: list[ToolCallRecord]) -> str:
             for t in targets[:5]:
                 lines.append(
                     f"  #{t.get('rank')} {t.get('district')} ({t.get('lat')}, {t.get('lon')}): "
-                    f"score {t.get('score')}, {t.get('percentile')}th percentile "
+                    f"score {t.get('score')}, percentile {t.get('percentile')} "
                     f"— {t.get('reason')}"
                 )
 
