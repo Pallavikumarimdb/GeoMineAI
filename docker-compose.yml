@@ -7,7 +7,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./artifacts:/app/artifacts:ro
+      - geomine_artifacts:/app/artifacts:ro
       - ./config:/app/config:ro
     environment:
       ARTIFACTS_DIR: /app/artifacts
@@ -37,11 +37,15 @@ services:
       target: pipeline
     profiles: ["pipeline"]
     volumes:
-      - ./data:/app/data
-      - ./artifacts:/app/artifacts
+      - geomine_data:/app/data
+      - geomine_artifacts:/app/artifacts
       - ./config:/app/config:ro
     environment:
       DATA_DIR: /app/data
       ARTIFACTS_DIR: /app/artifacts
       CONFIG_DIR: /app/config
     command: sh -c "geomine download && geomine all --profile final"
+
+volumes:
+  geomine_data:
+  geomine_artifacts:

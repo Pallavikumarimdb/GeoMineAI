@@ -17,14 +17,14 @@ This file records how AI assistance was used across every phase of GeoMine, what
 ## Hours Log by Phase
 | Phase | Scope | Hours |
 |---|---|---:|
-| 0–1 | Scaffold, GA download, GDB/Excel inventory | 3.0 |
-| 2–3 | `EPSG:3577` grid, labels, 18 feature families, baseline | 4.5 |
-| 4–6 | Spatial block CV, buffered/LODO diagnostics, tie fixes, `validation.md` | 6.0 |
-| 7 | FastAPI service, `EPSG:3857` overlays, OpenAPI, Docker | 4.0 |
-| 8 | React + Leaflet SPA, studio theme redesign, Playwright E2E | 6.5 |
-| 9 | Grounded AI analyst, `grounding.py`, `eval/` harness, Linux cold-run | 5.5 |
-| 10 | `REPORT.md`, `make_report_numbers.py`, clean-clone verification, video script | 2.5 |
-| **Total** | | **32.0** |
+| 0–1 | Scaffold, GA download, GDB/Excel inventory | |
+| 2–3 | `EPSG:3577` grid, labels, 18 feature families, baseline | |
+| 4–6 | Spatial block CV, buffered/LODO diagnostics, tie fixes, `validation.md` | |
+| 7 | FastAPI service, `EPSG:3857` overlays, OpenAPI, Docker | |
+| 8 | React + Leaflet SPA, studio theme redesign, Playwright E2E | |
+| 9 | Grounded AI analyst, `grounding.py`, `eval/` harness, Linux cold-run | |
+| 10 | `REPORT.md`, `make_report_numbers.py`, clean-clone verification, video script | |
+| **Total** | | |
 
 ## Decisions Made Against Agent Output
 1. **Rejected widening deposit labels** to secondary types (`Mount Colin`) to keep label purity.

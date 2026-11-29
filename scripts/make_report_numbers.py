@@ -141,10 +141,13 @@ def main() -> None:
             f"{r['baseline_score']:.2f} | {r['bl_pct']:.1f} |"
         )
 
-    latest_eval = Path("eval/results/latest.md")
-    if latest_eval.exists():
-        lines.extend(["", "## 8. Latest Eval Summary (`eval/results/latest.md`)", ""])
-        lines.append(latest_eval.read_text(encoding="utf-8").strip())
+    live_dir = Path("eval/results/live")
+    latest_live = Path("eval/results/latest.md")
+    lines.extend(["", "## 8. Live Analyst Evaluation (`eval/results/live/`)", ""])
+    if live_dir.is_dir() and any(live_dir.iterdir()) and latest_live.exists():
+        lines.append(latest_live.read_text(encoding="utf-8").strip())
+    else:
+        lines.append("live eval not run")
 
     out_path = Path("docs/report_numbers.md")
     out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")

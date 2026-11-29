@@ -59,13 +59,16 @@ See [docs/validation.md](docs/validation.md) for deposit- vs block-level CIs, re
 
 **Docker is the supported way to build artifacts** on Linux/macOS because the PyPI `rasterio` manylinux wheel omits `OpenFileGDB` raster support (the `pipeline` image uses `ghcr.io/osgeo/gdal:ubuntu-small-3.9.2` with `rasterio` built against system GDAL).
 
-Clean-clone Docker quickstart (4 steps):
+Clean-clone Docker quickstart (4 steps, using shared named Docker volumes `geomine_data` and `geomine_artifacts`):
 
 ```bash
 git clone https://github.com/Pallavikumarimdb/GeoMineAI.git && cd GeoMineAI
 docker compose --profile pipeline run --rm pipeline
 docker compose up --build
 # Open http://localhost:8000
+
+# To wipe volumes and start completely clean:
+docker compose down -v
 ```
 
 Native Python development (requires **GDAL >= 3.7 with `OpenFileGDB` raster support**—e.g. via conda/pixi `conda install gdal rasterio pyogrio` or OSGeo4W/conda-forge on Windows):

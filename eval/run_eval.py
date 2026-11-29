@@ -443,7 +443,8 @@ async def evaluate_suite(suite_path: Path, provider: str, repeats: int) -> int:
     app = create_app()
     cfg = AnalystConfig.from_env()
     ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    out_dir = Path("eval/results") / ts
+    sub_dir = "mock" if provider == "mock" else "live"
+    out_dir = Path("eval/results") / sub_dir / ts
     out_dir.mkdir(parents=True, exist_ok=True)
 
     summary_rows: list[dict[str, Any]] = []
@@ -508,8 +509,13 @@ async def evaluate_suite(suite_path: Path, provider: str, repeats: int) -> int:
             )
 
     model_label = cfg.resolved_model if provider == "live" else "mock-eval"
+    title = (
+        "# GeoMine Analyst Evaluation — MOCK (scripted LLM): not evidence of live behaviour"
+        if provider == "mock"
+        else f"# GeoMine Analyst Evaluation ({provider}, {repeats} repeats)"
+    )
     md_lines = [
-        f"# GeoMine Analyst Evaluation ({provider}, {repeats} repeats)",
+        title,
         "",
         f"Run UTC: `{ts}` | Suite: `{suite_path.as_posix()}` | "
         f"Model: `{model_label}` | Prompt: `{PROMPT_VERSION}`",
@@ -538,7 +544,10 @@ async def evaluate_suite(suite_path: Path, provider: str, repeats: int) -> int:
         ),
         encoding="utf-8",
     )
-    Path("eval/results/latest.md").write_text(md_text, encoding="utf-8")
+    if provider == "live":
+        Path("eval/results/latest.md").write_text(md_text, encoding="utf-8")
+    else:
+        Path("eval/results/mock/latest.md").write_text(md_text, encoding="utf-8")
     print(md_text)
     return 1 if any_failed else 0
 

@@ -94,8 +94,8 @@ Only **1** of the 28 positive deposits scores below the 50th percentile under `b
 ## 8. Analyst Evaluation Results
 
 The grounded AI analyst (`/ask`) executes tool calls through FastAPI's `ASGITransport` and verifies every number against tool outputs (`grounding.py`) with 1 repair round and deterministic fallback.
-- **Mock Evaluation (`make eval-mock`, `Prompt 1.1.0`, 3 repeats on `eval/questions.yaml`)**: **`10/10` (`3/3` each, `0` repairs, `0` fallbacks)**; `12/12` on `eval/extra_dev.yaml`; `8/8` on `eval/extra_heldout.yaml`.
-- **Live LLM Evaluation (`make eval`)**: **Not run** because `.env` has no `LLM_API_KEY` or `LLM_BASE_URL` configured in this environment. No live pass/fallback numbers are claimed.
+- **Live LLM Evaluation (`make eval`)**: **live eval not run** (no `LLM_API_KEY` or `LLM_BASE_URL` configured in `.env`). No live pass, groundedness, or fallback numbers are claimed.
+- **Mock Evaluation (`make eval-mock`, `eval/results/mock/`, scripted LLM — not evidence of live behaviour)**: `10/10` (`3/3` each) on `eval/questions.yaml`, `12/12` on `eval/extra_dev.yaml`, and `8/8` on `eval/extra_heldout.yaml`.
 
 ---
 

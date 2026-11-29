@@ -1,0 +1,122 @@
+{
+  "id": "q08",
+  "question": "How reliable is the high score at this cell?",
+  "prompt_version": "1.1.0",
+  "model": "mock-eval",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked silent evidence base + reduced confidence",
+      "response": {
+        "conversation_id": "b4c13c79-fcb1-4c35-a43f-331c7be445ee",
+        "answer": "Cell c_320_81 scores 62.4 (percentile 100.0), but data coverage (confidence) is medium because geophysics is silent, so confidence is reduced.",
+        "tool_calls": [
+          {
+            "name": "explain_location",
+            "arguments": {
+              "lat": -19.9702,
+              "lon": 134.3323,
+              "model": "baseline"
+            },
+            "endpoint": "GET /explain",
+            "status": 200,
+            "duration_ms": 8.02
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 2,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "prompt_version": "1.1.0",
+        "repair_rounds": 0,
+        "fallback_used": false,
+        "timings": {
+          "llm_ms": 0.1,
+          "tools_ms": 8.2,
+          "total_ms": 9.6
+        }
+      }
+    },
+    {
+      "repeat": 2,
+      "passed": true,
+      "reason": "checked silent evidence base + reduced confidence",
+      "response": {
+        "conversation_id": "36ce897b-2aa8-4a04-9525-2800c3dcca88",
+        "answer": "Cell c_320_81 scores 62.4 (percentile 100.0), but data coverage (confidence) is medium because geophysics is silent, so confidence is reduced.",
+        "tool_calls": [
+          {
+            "name": "explain_location",
+            "arguments": {
+              "lat": -19.9702,
+              "lon": 134.3323,
+              "model": "baseline"
+            },
+            "endpoint": "GET /explain",
+            "status": 200,
+            "duration_ms": 6.46
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 2,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "prompt_version": "1.1.0",
+        "repair_rounds": 0,
+        "fallback_used": false,
+        "timings": {
+          "llm_ms": 0.1,
+          "tools_ms": 6.6,
+          "total_ms": 7.8
+        }
+      }
+    },
+    {
+      "repeat": 3,
+      "passed": true,
+      "reason": "checked silent evidence base + reduced confidence",
+      "response": {
+        "conversation_id": "7fb6659f-c88c-4329-8c6c-588b9bca1ed6",
+        "answer": "Cell c_320_81 scores 62.4 (percentile 100.0), but data coverage (confidence) is medium because geophysics is silent, so confidence is reduced.",
+        "tool_calls": [
+          {
+            "name": "explain_location",
+            "arguments": {
+              "lat": -19.9702,
+              "lon": 134.3323,
+              "model": "baseline"
+            },
+            "endpoint": "GET /explain",
+            "status": 200,
+            "duration_ms": 7.08
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 2,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "prompt_version": "1.1.0",
+        "repair_rounds": 0,
+        "fallback_used": false,
+        "timings": {
+          "llm_ms": 0.1,
+          "tools_ms": 7.2,
+          "total_ms": 8.8
+        }
+      }
+    }
+  ]
+}
