@@ -5,19 +5,26 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import pandas as pd
 import yaml
 from dotenv import load_dotenv
+from geomine.features.registry import COMPONENT_FAMILIES, FAMILY_REGISTRY
 from geomine_api.analyst.config import AnalystConfig
 from geomine_api.analyst.llm import LLMResult, OpenAICompatibleLLM, ToolCallRequest
 from geomine_api.analyst.loop import run_analyst_turn
 from geomine_api.analyst.prompts import PROMPT_VERSION
 from geomine_api.analyst.sessions import SessionStore
 from geomine_api.main import create_app
+from geomine_api.settings import APISettings
+from pyproj import Transformer
 
 
 class EvalMockLLM:
@@ -436,11 +443,249 @@ def run_programmatic_check(check_type: str, resp: dict[str, Any]) -> tuple[bool,
     return True, "checked groundedness"
 
 
+def _build_ci_mock_artifacts(art_dir: Path) -> None:
+    """Create a synthetic artifact set covering the study bbox for CI mock evals."""
+    art_dir.mkdir(parents=True, exist_ok=True)
+    layers_dir = art_dir / "layers"
+    layers_dir.mkdir(parents=True, exist_ok=True)
+
+    nrows, ncols = 25, 25
+    lons = np.linspace(132.80, 141.50, ncols)
+    lats = np.linspace(-14.20, -21.68, nrows)
+    lon_grid, lat_grid = np.meshgrid(lons, lats)
+    lon = lon_grid.ravel()
+    lat = lat_grid.ravel()
+    r_flat = np.repeat(np.arange(nrows), ncols)
+    c_flat = np.tile(np.arange(ncols), nrows)
+
+    thin_idx = int(np.argmin((lat - (-19.9702)) ** 2 + (lon - 134.3323) ** 2))
+    lat[thin_idx] = -19.9702
+    lon[thin_idx] = 134.3323
+
+    t_m = Transformer.from_crs("EPSG:4326", "EPSG:3577", always_xy=True)
+    x_m, y_m = t_m.transform(lon, lat)
+    cell_ids = [f"c_{r}_{c}" for r, c in zip(r_flat, c_flat, strict=False)]
+    n = len(cell_ids)
+
+    pd.DataFrame(
+        {
+            "cell_id": cell_ids,
+            "row": r_flat,
+            "col": c_flat,
+            "x_m": x_m,
+            "y_m": y_m,
+            "lon": lon,
+            "lat": lat,
+            "area_m2": np.full(n, 2000.0 * 2000.0),
+            "block_id": [f"b_{r // 8}_{c // 8}" for r, c in zip(r_flat, c_flat, strict=False)],
+            "footprint_coverage": np.ones(n),
+            "in_study_area": np.ones(n, dtype=bool),
+        }
+    ).to_parquet(art_dir / "grid.parquet", index=False)
+
+    pos_set = {"c_5_5", "c_12_12", "c_20_20"}
+    pd.DataFrame(
+        {
+            "cell_id": cell_ids,
+            "label": [1 if cid in pos_set else 0 for cid in cell_ids],
+            "n_deposits": [1 if cid in pos_set else 0 for cid in cell_ids],
+        }
+    ).to_parquet(art_dir / "labels.parquet", index=False)
+
+    thin_mask = (lat < -18.0) & (lon < 135.0)
+    has_geoph = ~thin_mask
+    cov_flags = [
+        "geology_mapping|crustal_model" if m else "geology_mapping|geophysics|crustal_model"
+        for m in thin_mask
+    ]
+    confs = ["medium" if m else "high" for m in thin_mask]
+    pd.DataFrame(
+        {
+            "cell_id": cell_ids,
+            "has_geology": np.ones(n, dtype=bool),
+            "has_geophysics": has_geoph,
+            "has_crustal": np.ones(n, dtype=bool),
+            "n_missing_families": np.where(has_geoph, 0, 1),
+            "coverage_flag": cov_flags,
+        }
+    ).to_parquet(art_dir / "coverage.parquet", index=False)
+
+    rng = np.random.default_rng(42)
+    comp_vals = {c: rng.uniform(0.1, 0.9, size=n) for c in COMPONENT_FAMILIES}
+    ln_contribs = {c: 0.25 * np.log(comp_vals[c]) for c in COMPONENT_FAMILIES}
+    bl_score = 100.0 * np.exp(sum(ln_contribs.values()))
+    pd.DataFrame(
+        {
+            "cell_id": cell_ids,
+            "baseline_score": bl_score,
+            **{f"comp_{c}": comp_vals[c] for c in COMPONENT_FAMILIES},
+        }
+    ).to_parquet(art_dir / "scores_baseline.parquet", index=False)
+
+    exp_bl: dict[str, Any] = {
+        "cell_id": cell_ids,
+        "score": bl_score,
+        "percentile": pd.Series(bl_score).rank(pct=True).to_numpy() * 100.0,
+        **{f"comp_{c}": comp_vals[c] for c in COMPONENT_FAMILIES},
+        **{f"ln_contrib_{c}": ln_contribs[c] for c in COMPONENT_FAMILIES},
+    }
+    for c, fams in COMPONENT_FAMILIES.items():
+        share = ln_contribs[c] / len(fams)
+        for f in fams:
+            exp_bl[f"fam_{f}"] = comp_vals[c]
+            exp_bl[f"contrib_{f}"] = share
+            exp_bl[f"lift_{f}"] = share - np.median(share)
+    exp_bl["top_3_drivers"] = ["S1 (Evaporite-bearing rocks, +0.010)"] * n
+    exp_bl["limiting_factors"] = ["P1 (Mapped faults, -0.010)"] * n
+    exp_bl["coverage_flag"] = cov_flags
+    exp_bl["confidence"] = confs
+    exp_bl["ga_comprehensive_score"] = rng.uniform(0.1, 0.9, size=n)
+    exp_bl["ga_consistent_score"] = rng.uniform(0.1, 0.9, size=n)
+    pd.DataFrame(exp_bl).to_parquet(art_dir / "explain_baseline.parquet", index=False)
+
+    lr_fams = [s.family for s in FAMILY_REGISTRY if s.leakage_risk != "high"]
+    lr_contribs = {f: rng.normal(0.0, 0.2, size=n) for f in lr_fams}
+    logits = sum(lr_contribs.values()) - 0.5
+    lr_probs = 1.0 / (1.0 + np.exp(-logits))
+    pd.DataFrame({"cell_id": cell_ids, "score_no_high_risk": lr_probs}).to_parquet(
+        art_dir / "scores_lr.parquet", index=False
+    )
+    exp_lr: dict[str, Any] = {
+        "cell_id": cell_ids,
+        "ablation": ["no_high_risk"] * n,
+        "score": lr_probs,
+        "logit": logits,
+        "intercept": np.full(n, -0.5),
+        "percentile": pd.Series(lr_probs).rank(pct=True).to_numpy() * 100.0,
+        **{f"comp_{c}": comp_vals[c] for c in COMPONENT_FAMILIES},
+    }
+    for f in lr_fams:
+        exp_lr[f"contrib_{f}"] = lr_contribs[f]
+        exp_lr[f"lift_{f}"] = lr_contribs[f] - np.median(lr_contribs[f])
+    exp_lr["top_3_drivers"] = ["P2 (+0.100)"] * n
+    exp_lr["limiting_factors"] = ["P1 (-0.100)"] * n
+    exp_lr["coverage_flag"] = cov_flags
+    exp_lr["confidence"] = confs
+    exp_lr["ga_comprehensive_score"] = rng.uniform(0.1, 0.9, size=n)
+    exp_lr["ga_consistent_score"] = rng.uniform(0.1, 0.9, size=n)
+    pd.DataFrame(exp_lr).to_parquet(art_dir / "explain_logreg.parquet", index=False)
+
+    pd.DataFrame(
+        {
+            "cell_id": cell_ids,
+            "IOCG_Final": rng.uniform(0.1, 0.9, size=n),
+            "IOCG_C": rng.uniform(0.1, 0.9, size=n),
+            "IOCG_Final_S_norm": rng.uniform(0.1, 0.9, size=n),
+            "IOCG_Final_D_norm": rng.uniform(0.1, 0.9, size=n),
+            "IOCG_Final_P_norm": rng.uniform(0.1, 0.9, size=n),
+            "IOCG_Final_T_norm": rng.uniform(0.1, 0.9, size=n),
+            "IOCG_C_S_norm": rng.uniform(0.1, 0.9, size=n),
+            "IOCG_C_D_norm": rng.uniform(0.1, 0.9, size=n),
+            "IOCG_C_P_norm": rng.uniform(0.1, 0.9, size=n),
+            "IOCG_C_T_norm": rng.uniform(0.1, 0.9, size=n),
+        }
+    ).to_parquet(art_dir / "ga_baseline.parquet", index=False)
+
+    bounds = [[float(lat.min()), float(lon.min())], [float(lat.max()), float(lon.max())]]
+    (layers_dir / "layers.json").write_text(
+        json.dumps(
+            [
+                {
+                    "name": "baseline",
+                    "title": "Baseline",
+                    "description": "Synthetic",
+                    "bounds": bounds,
+                    "legend": "relative ranking, not a probability",
+                    "width": 1,
+                    "height": 1,
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    (layers_dir / "footprint.geojson").write_text(
+        json.dumps({"type": "FeatureCollection", "features": []}), encoding="utf-8"
+    )
+    meta = {
+        "profile": "synthetic",
+        "cell_size_m": 50000,
+        "block_size_m": 100000,
+        "crs_metric": "EPSG:3577",
+        "crs_source": "EPSG:4283",
+        "grid": {
+            "crs": "EPSG:3577",
+            "cell_size_m": 50000,
+            "rows": nrows,
+            "cols": ncols,
+            "n_valid_cells": n,
+            "bounds_wgs84": bounds,
+        },
+        "config_hash": "synthetic-eval",
+        "generated_at_utc": "2026-11-29T00:00:00+00:00",
+        "counts": {"total_cells": n, "valid_cells": n, "spatial_blocks": 8, "positive_cells": 25},
+        "models": [
+            {"id": "baseline", "version": "1.0.0", "role": "primary"},
+            {"id": "logreg", "version": "1.0.0", "role": "comparator"},
+        ],
+        "validation": {
+            "headline": {
+                "n_deposits": 25,
+                "n_blocks": 8,
+                "auc": 0.898,
+                "capture_10": 0.8,
+                "caveat": "Indicative only; 95% block CIs overlap.",
+            },
+            "buffered_50km": {
+                "buffer_km": 50,
+                "n_deposits": 25,
+                "n_blocks": 8,
+                "models": [
+                    {
+                        "model": "baseline",
+                        "roc_auc": 0.898,
+                        "roc_auc_ci95": [0.79, 0.96],
+                        "capture_at_10": 0.8,
+                    }
+                ],
+            },
+            "pooled": {
+                "n_deposits": 25,
+                "n_blocks": 8,
+                "models": [
+                    {
+                        "model": "baseline",
+                        "roc_auc": 0.898,
+                        "roc_auc_ci95": [0.79, 0.96],
+                        "capture_at_10": 0.8,
+                    },
+                    {
+                        "model": "ga_comprehensive",
+                        "roc_auc": 0.875,
+                        "roc_auc_ci95": [0.75, 0.95],
+                        "capture_at_10": 0.6,
+                    },
+                ],
+            },
+        },
+        "limitations": ["Synthetic CI fixture."],
+        "licence": "CC BY 4.0",
+    }
+    (art_dir / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+
 async def evaluate_suite(suite_path: Path, provider: str, repeats: int) -> int:
     load_dotenv()
     suite = yaml.safe_load(suite_path.read_text(encoding="utf-8"))
     questions = suite["questions"]
-    app = create_app()
+    art_dir = Path(os.environ.get("ARTIFACTS_DIR", "artifacts"))
+    tmp_ctx: tempfile.TemporaryDirectory[str] | None = None
+    if provider == "mock" and not (art_dir / "meta.json").exists():
+        tmp_ctx = tempfile.TemporaryDirectory()
+        art_dir = Path(tmp_ctx.name)
+        _build_ci_mock_artifacts(art_dir)
+        app = create_app(APISettings(artifacts_dir=art_dir))
+    else:
+        app = create_app()
     cfg = AnalystConfig.from_env()
     ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     sub_dir = "mock" if provider == "mock" else "live"
@@ -549,6 +794,8 @@ async def evaluate_suite(suite_path: Path, provider: str, repeats: int) -> int:
     else:
         Path("eval/results/mock/latest.md").write_text(md_text, encoding="utf-8")
     print(md_text)
+    if tmp_ctx is not None:
+        tmp_ctx.cleanup()
     return 1 if any_failed else 0
 
 
