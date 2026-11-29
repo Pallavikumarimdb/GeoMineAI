@@ -95,6 +95,16 @@ const PanController: React.FC<{
     }
   }, [map, panTarget]);
 
+  useEffect(() => {
+    const container = map.getContainer();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      map.invalidateSize({ pan: false });
+    });
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [map]);
+
   return null;
 };
 

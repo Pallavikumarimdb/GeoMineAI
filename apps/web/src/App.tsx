@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   apiClient,
   GeoMineApiError,
@@ -62,6 +62,45 @@ export const App: React.FC = () => {
   const [mobileTab, setMobileTab] = useState<MobileTab>("map");
   const [validationOpen, setValidationOpen] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
+  const [leftWidth, setLeftWidth] = useState(310);
+  const [rightWidth, setRightWidth] = useState(420);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+    };
+  }, []);
+
+  const startResize = (side: "left" | "right", e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragCleanupRef.current?.();
+    const startX = e.clientX;
+    const startWidth = side === "left" ? leftWidth : rightWidth;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      if (side === "left") {
+        setLeftWidth(Math.min(520, Math.max(230, startWidth + dx)));
+      } else {
+        setRightWidth(Math.min(720, Math.max(300, startWidth - dx)));
+      }
+    };
+
+    const stop = () => {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", stop);
+      dragCleanupRef.current = null;
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", stop);
+    dragCleanupRef.current = stop;
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -232,7 +271,15 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      <div className="workspace">
+      <div
+        className="workspace"
+        style={
+          {
+            "--sidebar-left-w": `${leftWidth}px`,
+            "--sidebar-right-w": `${rightWidth}px`,
+          } as React.CSSProperties
+        }
+      >
         <aside
           className={`sidebar-left ${mobileTab === "map" ? "" : "mobile-hidden"}`}
           aria-label="Layers and coordinates"
@@ -259,6 +306,15 @@ export const App: React.FC = () => {
         </aside>
 
         <main className={`map-stage ${mobileTab === "map" ? "" : "mobile-hidden"}`}>
+          <div
+            className="resize-handle resize-handle-left"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize left sidebar"
+            title="Drag to resize left sidebar (double-click to reset)"
+            onPointerDown={(e) => startResize("left", e)}
+            onDoubleClick={() => setLeftWidth(310)}
+          />
           <MapView
             activeLayer={activeLayerObj}
             opacity={opacity}
@@ -272,6 +328,15 @@ export const App: React.FC = () => {
           <div className="map-legend-overlay">
             <Legend layer={activeLayerObj} />
           </div>
+          <div
+            className="resize-handle resize-handle-right"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize right sidebar"
+            title="Drag to resize right sidebar (double-click to reset)"
+            onPointerDown={(e) => startResize("right", e)}
+            onDoubleClick={() => setRightWidth(420)}
+          />
         </main>
 
         <aside

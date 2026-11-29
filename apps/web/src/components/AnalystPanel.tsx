@@ -100,17 +100,111 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
     setLastFailedQuestion(null);
   };
 
-  const renderPlainText = (text: string) => {
+  const renderInline = (line: string): React.ReactNode[] => {
+    const parts: React.ReactNode[] = [];
+    const tokenRe = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    let key = 0;
+    while ((match = tokenRe.exec(line)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push(line.slice(lastIndex, match.index));
+      }
+      const token = match[0];
+      if (token.startsWith("**") && token.endsWith("**")) {
+        parts.push(
+          <strong key={key++} className="chat-strong">
+            {token.slice(2, -2)}
+          </strong>
+        );
+      } else if (token.startsWith("`") && token.endsWith("`")) {
+        parts.push(
+          <code key={key++} className="chat-code">
+            {token.slice(1, -1)}
+          </code>
+        );
+      }
+      lastIndex = tokenRe.lastIndex;
+    }
+    if (lastIndex < line.length) {
+      parts.push(line.slice(lastIndex));
+    }
+    return parts;
+  };
+
+  const renderFormattedAnswer = (text: string) => {
     const lines = text.split(/\r?\n/);
-    return lines.map((line, idx) => {
-      const trimmed = line.trim();
-      if (!trimmed) return null;
-      return (
-        <p key={idx} style={{ margin: "0.28rem 0", whiteSpace: "pre-wrap" }}>
-          {trimmed}
+    const blocks: React.ReactNode[] = [];
+    let listItems: string[] = [];
+    let listOrdered = false;
+    let key = 0;
+
+    const flushList = () => {
+      if (listItems.length === 0) return;
+      const Tag = listOrdered ? "ol" : "ul";
+      blocks.push(
+        <Tag key={`list-${key++}`} className="chat-list">
+          {listItems.map((item, idx) => (
+            <li key={idx}>{renderInline(item)}</li>
+          ))}
+        </Tag>
+      );
+      listItems = [];
+    };
+
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) {
+        flushList();
+        continue;
+      }
+
+      const bulletMatch = /^[-*•]\s+(.+)$/.exec(trimmed);
+      if (bulletMatch) {
+        if (listItems.length > 0 && listOrdered) flushList();
+        listOrdered = false;
+        listItems.push(bulletMatch[1]);
+        continue;
+      }
+
+      const numMatch = /^\d+[.)]\s+(.+)$/.exec(trimmed);
+      if (numMatch) {
+        if (listItems.length > 0 && !listOrdered) flushList();
+        listOrdered = true;
+        listItems.push(numMatch[1]);
+        continue;
+      }
+
+      flushList();
+
+      const headingMatch = /^#{1,3}\s+(.+)$/.exec(trimmed);
+      if (headingMatch) {
+        blocks.push(
+          <div key={`h-${key++}`} className="chat-heading">
+            {renderInline(headingMatch[1])}
+          </div>
+        );
+        continue;
+      }
+
+      if (/^\*\*[^*]+\*\*$/.test(trimmed)) {
+        blocks.push(
+          <div key={`sh-${key++}`} className="chat-heading">
+            {trimmed.slice(2, -2)}
+          </div>
+        );
+        continue;
+      }
+
+      blocks.push(
+        <p key={`p-${key++}`} className="chat-para">
+          {renderInline(trimmed)}
         </p>
       );
-    });
+    }
+
+    flushList();
+    return blocks;
   };
 
   return (
@@ -196,7 +290,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
                   <span className="chip">{Math.round(resp.timings.total_ms)} ms</span>
                 </div>
 
-                <div>{renderPlainText(resp.answer)}</div>
+                <div className="chat-answer">{renderFormattedAnswer(resp.answer)}</div>
 
                 {resp.tool_calls.length > 0 && (
                   <details className="chat-tool-card">
