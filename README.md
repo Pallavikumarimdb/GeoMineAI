@@ -79,6 +79,10 @@ make all
 
 - **Measured `make all` (`final`, 2 km) runtime**: `86.8s` (with cached GDB raster extraction; cold `features` extraction of all 42 rasters takes ~6 minutes).
 
+## AI Mineral Analyst (Optional)
+
+The `/ask` endpoint and Analyst UI panel use any OpenAI-compatible `/chat/completions` provider configured via `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` (see [.env.example](.env.example); default model fallback `gpt-4o-mini` when a key is provided). **The entire map, cell explanation, targets, and validation UI works without an LLM** — if no key/local URL is configured, `/ask` returns HTTP `503` (`analyst_unavailable`) and the rest of the app remains fully usable. See [docs/analyst.md](docs/analyst.md).
+
 ## Documentation
 
 - [Design Decisions](docs/decisions.md)

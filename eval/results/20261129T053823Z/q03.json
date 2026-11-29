@@ -1,0 +1,99 @@
+{
+  "id": "q03",
+  "question": "What is our model's spatial CV AUC and capture@10%, and how does it compare to GA's map?",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked get_validation_summary + AUC + n=25",
+      "response": {
+        "conversation_id": "6979b563-bcee-4bef-8043-0365904c6a54",
+        "answer": "Baseline spatial block CV (25 deposits across 8 blocks in two districts) achieves pooled AUC 0.8982187298751481 and capture@10% 0.8. Caveat: Indicative only: 25 positive cells in 8 spatial blocks across 2 districts; top models' 95% block-bootstrap CIs overlap. Under 50 km buffering (n=20 deposits), baseline remains higher than GA comparison maps.",
+        "tool_calls": [
+          {
+            "name": "get_validation_summary",
+            "arguments": {},
+            "endpoint": "GET /meta",
+            "status": 200,
+            "duration_ms": 5.08
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 11,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.2,
+          "tools_ms": 5.2,
+          "total_ms": 6.5
+        }
+      }
+    },
+    {
+      "repeat": 2,
+      "passed": true,
+      "reason": "checked get_validation_summary + AUC + n=25",
+      "response": {
+        "conversation_id": "9a091019-5fe1-48ee-9e57-513fe5f5b063",
+        "answer": "Baseline spatial block CV (25 deposits across 8 blocks in two districts) achieves pooled AUC 0.8982187298751481 and capture@10% 0.8. Caveat: Indicative only: 25 positive cells in 8 spatial blocks across 2 districts; top models' 95% block-bootstrap CIs overlap. Under 50 km buffering (n=20 deposits), baseline remains higher than GA comparison maps.",
+        "tool_calls": [
+          {
+            "name": "get_validation_summary",
+            "arguments": {},
+            "endpoint": "GET /meta",
+            "status": 200,
+            "duration_ms": 3.55
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 11,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.3,
+          "tools_ms": 3.6,
+          "total_ms": 5.6
+        }
+      }
+    },
+    {
+      "repeat": 3,
+      "passed": true,
+      "reason": "checked get_validation_summary + AUC + n=25",
+      "response": {
+        "conversation_id": "fdaa25ea-6478-49ab-af25-a3c8cb8d89f3",
+        "answer": "Baseline spatial block CV (25 deposits across 8 blocks in two districts) achieves pooled AUC 0.8982187298751481 and capture@10% 0.8. Caveat: Indicative only: 25 positive cells in 8 spatial blocks across 2 districts; top models' 95% block-bootstrap CIs overlap. Under 50 km buffering (n=20 deposits), baseline remains higher than GA comparison maps.",
+        "tool_calls": [
+          {
+            "name": "get_validation_summary",
+            "arguments": {},
+            "endpoint": "GET /meta",
+            "status": 200,
+            "duration_ms": 5.42
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 11,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.3,
+          "tools_ms": 5.6,
+          "total_ms": 7.9
+        }
+      }
+    }
+  ]
+}

@@ -297,18 +297,105 @@ test.describe("GeoMine E2E", () => {
     await maybeScreenshot(page, "api_down.png");
   });
 
-  test("i. analyst panel: /ask returns 503 shows friendly message and map still works", async ({
+  test("i. analyst panel: /ask 503, 429, verified success, and unverified warning", async ({
     page,
   }) => {
     await page.goto("/");
     await page.getByRole("tab", { name: "Ask" }).click();
 
+    // 1. 503 unavailable state
+    await page.route("**/ask", (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "analyst_unavailable", message: "Not configured", hint: "No LLM" },
+        }),
+      })
+    );
     await page.fill("#analyst-question", "Why does Tennant Creek rank high?");
     await page.click('button:has-text("Ask Analyst")');
-
     await expect(
       page.getByText("The AI analyst is not available right now. The map and explanations still work.")
     ).toBeVisible();
     await expect(page.locator("img.leaflet-image-layer")).toBeVisible();
+    await maybeScreenshot(page, "analyst_unavailable.png");
+
+    // 2. 429 rate-limit state
+    await page.unroute("**/ask");
+    await page.route("**/ask", (route) =>
+      route.fulfill({
+        status: 429,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "rate_limited", message: "Too many AI analyst requests from this IP." },
+        }),
+      })
+    );
+    await page.click('button:has-text("Retry")');
+    await expect(page.getByText(/Too many AI analyst requests/i)).toBeVisible();
+
+    // 3. Verified success + collapsible tool calls
+    await page.unroute("**/ask");
+    await page.route("**/ask", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          conversation_id: "e2e-conv-1",
+          answer: "Near Cloncurry (-20.70, 140.50), the baseline score is 15.3 (76.1st percentile).",
+          tool_calls: [
+            {
+              name: "explain_location",
+              arguments: { lat: -20.7, lon: 140.5, model: "baseline" },
+              endpoint: "GET /explain",
+              status: 200,
+              duration_ms: 14.2,
+            },
+          ],
+          groundedness: {
+            checked: true,
+            passed: true,
+            n_numbers: 4,
+            ungrounded_numbers: [],
+            notes: "All figures verified against tool outputs.",
+          },
+          model: "mock-llm",
+          timings: { llm_ms: 21.0, tools_ms: 14.2, total_ms: 35.2 },
+        }),
+      })
+    );
+    await page.click('button:has-text("Retry")');
+    await expect(page.getByText("All 4 figures verified against tool results")).toBeVisible();
+    await page.locator("details.chat-tool-card summary").click();
+    await expect(page.locator("details.chat-tool-card")).toContainText("explain_location");
+    await maybeScreenshot(page, "analyst_verified.png");
+
+    // 4. Unverified figures warning
+    await page.unroute("**/ask");
+    await page.route("**/ask", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          conversation_id: "e2e-conv-1",
+          answer: "I could not verify every figure in my draft, so here are the verified values:",
+          tool_calls: [],
+          groundedness: {
+            checked: true,
+            passed: false,
+            n_numbers: 1,
+            ungrounded_numbers: ["99.9"],
+            notes: "Repair failed; fallback used.",
+          },
+          model: "mock-llm",
+          timings: { llm_ms: 12.0, tools_ms: 0.0, total_ms: 12.0 },
+        }),
+      })
+    );
+    await page.fill("#analyst-question", "Give me an unverified figure");
+    await page.click('button:has-text("Ask Analyst")');
+    await expect(page.getByText(/Unverified figures: 99.9/i)).toBeVisible();
+    await maybeScreenshot(page, "analyst_unverified.png");
   });
 });

@@ -347,7 +347,9 @@ export const App: React.FC = () => {
             />
           )}
 
-          {rightTab === "ask" && <AnalystPanel />}
+          {rightTab === "ask" && (
+            <AnalystPanel selectedPoint={selectedCoord} selectedModel={model} />
+          )}
         </aside>
       </div>
 

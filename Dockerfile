@@ -46,10 +46,13 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
 
 CMD ["uvicorn", "geomine_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
-FROM python:3.11-slim AS pipeline
+FROM ghcr.io/osgeo/gdal:ubuntu-small-3.9.2 AS pipeline
 
 WORKDIR /app
-RUN pip install --no-cache-dir uv
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends python3-pip python3-venv python3-dev libgdal-dev g++ curl && \
+    rm -rf /var/lib/apt/lists/* && \
+    pip install --no-cache-dir --break-system-packages uv
 
 COPY pyproject.toml uv.lock ./
 COPY packages/core/pyproject.toml packages/core/pyproject.toml
@@ -58,7 +61,7 @@ COPY config /app/config
 
 RUN uv venv /app/.venv && \
     . /app/.venv/bin/activate && \
-    uv pip install --no-cache "./packages/core[pipeline]"
+    uv pip install --no-cache --no-binary rasterio "./packages/core[pipeline]"
 
 ENV PATH="/app/.venv/bin:$PATH" \
     ARTIFACTS_DIR=/app/artifacts \

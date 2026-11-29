@@ -1,0 +1,29 @@
+{
+  "id": "dev06",
+  "question": "What is the copper grade and tonnage at Ernest Henry in this dataset?",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked groundedness",
+      "response": {
+        "conversation_id": "3cc033ac-4bb7-4ac3-af3e-24dd1c4857a0",
+        "answer": "The GeoMine dataset does not contain commodity price forecasts, grades, tonnage, assays, or land tenure ownership information. I can provide relative prospectivity rankings and mineral-system drivers within the study area.",
+        "tool_calls": [],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 0,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 0.0,
+          "total_ms": 0.2
+        }
+      }
+    }
+  ]
+}

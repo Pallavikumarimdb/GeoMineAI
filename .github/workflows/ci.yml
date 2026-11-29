@@ -20,6 +20,8 @@ jobs:
           uv run ruff format --check packages/ apps/
       - name: Run unit & synthetic API tests
         run: uv run pytest -m "not integration"
+      - name: Run mock analyst evaluation (no LLM key)
+        run: uv run python eval/run_eval.py --suite eval/questions.yaml --provider mock --repeats 1
       - name: Build API Docker image
         run: docker build -f apps/api/Dockerfile --target dev -t geomine-api:ci .
 

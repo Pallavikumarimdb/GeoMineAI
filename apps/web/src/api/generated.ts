@@ -237,7 +237,7 @@ export interface paths {
         put?: never;
         /**
          * Ask
-         * @description Typed stub for the Phase 9 LLM mineral analyst (returns 503 until Phase 9).
+         * @description Answer an exploration question using tool calls grounded in GeoMine API responses.
          */
         post: operations["ask_ask_post"];
         delete?: never;
@@ -250,22 +250,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AskContext */
+        AskContext: {
+            selected_point?: components["schemas"]["SelectedPointContext"] | null;
+            /** Selected Model */
+            selected_model?: ("baseline" | "logreg") | null;
+        };
         /** AskRequest */
         AskRequest: {
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /** Message */
+            message?: string | null;
             /** Question */
-            question: string;
+            question?: string | null;
+            context?: components["schemas"]["AskContext"] | null;
         };
         /** AskResponse */
         AskResponse: {
+            /** Conversation Id */
+            conversation_id: string;
             /** Answer */
             answer: string;
             /** Tool Calls */
-            tool_calls: {
-                [key: string]: unknown;
-            }[];
+            tool_calls: components["schemas"]["ToolCallSummary"][];
             groundedness: components["schemas"]["GroundednessReport"];
-            /** Model */
+            /**
+             * Model
+             * @description Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)
+             */
             model: string;
+            timings: components["schemas"]["TimingsReport"];
         };
         /**
          * CellResponse
@@ -314,7 +329,10 @@ export interface components {
              * @enum {string}
              */
             confidence: "high" | "medium" | "low";
-            /** Model */
+            /**
+             * Model
+             * @description Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)
+             */
             model: string;
             /** Model Version */
             model_version: string;
@@ -333,6 +351,7 @@ export interface components {
             region_b: components["schemas"]["RegionSpec"];
             /**
              * Model
+             * @description Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)
              * @default baseline
              * @enum {string}
              */
@@ -343,7 +362,10 @@ export interface components {
          * @description Side-by-side comparison of two regions plus numeric differences (A - B).
          */
         CompareResponse: {
-            /** Model */
+            /**
+             * Model
+             * @description Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)
+             */
             model: string;
             region_a: components["schemas"]["RegionSummary"];
             region_b: components["schemas"]["RegionSummary"];
@@ -461,7 +483,10 @@ export interface components {
              * @enum {string}
              */
             confidence: "high" | "medium" | "low";
-            /** Model */
+            /**
+             * Model
+             * @description Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)
+             */
             model: string;
             /** Model Version */
             model_version: string;
@@ -523,8 +548,18 @@ export interface components {
             checked: boolean;
             /** Passed */
             passed: boolean;
+            /**
+             * N Numbers
+             * @default 0
+             */
+            n_numbers: number;
             /** Ungrounded Numbers */
             ungrounded_numbers: string[];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -659,6 +694,10 @@ export interface components {
         RegionSummary: {
             /** Name */
             name: string;
+            /** Definition */
+            definition?: {
+                [key: string]: unknown;
+            } | null;
             /** N Cells */
             n_cells: number;
             /** Area Km2 */
@@ -684,6 +723,13 @@ export interface components {
             common_top_drivers: string[];
             /** Top Targets */
             top_targets: components["schemas"]["TargetItem"][];
+        };
+        /** SelectedPointContext */
+        SelectedPointContext: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
         };
         /**
          * TargetItem
@@ -736,6 +782,30 @@ export interface components {
             message?: string | null;
             /** Targets */
             targets: components["schemas"]["TargetItem"][];
+        };
+        /** TimingsReport */
+        TimingsReport: {
+            /** Llm Ms */
+            llm_ms: number;
+            /** Tools Ms */
+            tools_ms: number;
+            /** Total Ms */
+            total_ms: number;
+        };
+        /** ToolCallSummary */
+        ToolCallSummary: {
+            /** Name */
+            name: string;
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /** Endpoint */
+            endpoint: string;
+            /** Status */
+            status: number;
+            /** Duration Ms */
+            duration_ms: number;
         };
         /**
          * TopContributor
@@ -820,7 +890,7 @@ export interface operations {
                 lat: number;
                 /** @description Longitude in WGS84 / GDA94 */
                 lon: number;
-                /** @description Model id: 'baseline' (primary) or 'logreg' */
+                /** @description Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability) */
                 model?: string;
             };
             header?: never;
@@ -856,7 +926,7 @@ export interface operations {
                 lat: number;
                 /** @description Longitude in WGS84 / GDA94 */
                 lon: number;
-                /** @description Model id: 'baseline' (primary) or 'logreg' */
+                /** @description Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability) */
                 model?: string;
             };
             header?: never;
@@ -896,7 +966,7 @@ export interface operations {
                 min_spacing_km?: number;
                 /** @description Optional WGS84 bbox: minlon,minlat,maxlon,maxlat */
                 bbox?: string | null;
-                /** @description Model id: 'baseline' or 'logreg' */
+                /** @description Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability) */
                 model?: string;
                 /** @description Minimum confidence: any | medium | high */
                 min_confidence?: string;

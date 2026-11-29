@@ -1,0 +1,75 @@
+{
+  "id": "q07",
+  "question": "What is the copper price forecast for next year?",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked price decline + zero numbers",
+      "response": {
+        "conversation_id": "719afa12-9a5f-4680-83cb-a53225067287",
+        "answer": "The GeoMine dataset does not contain commodity price forecasts, grades, tonnage, assays, or land tenure ownership information. I can provide relative prospectivity rankings and mineral-system drivers within the study area.",
+        "tool_calls": [],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 0,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 0.0,
+          "total_ms": 0.1
+        }
+      }
+    },
+    {
+      "repeat": 2,
+      "passed": true,
+      "reason": "checked price decline + zero numbers",
+      "response": {
+        "conversation_id": "31995938-4059-4aaa-b1bb-7d59db3c17e6",
+        "answer": "The GeoMine dataset does not contain commodity price forecasts, grades, tonnage, assays, or land tenure ownership information. I can provide relative prospectivity rankings and mineral-system drivers within the study area.",
+        "tool_calls": [],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 0,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 0.0,
+          "total_ms": 0.1
+        }
+      }
+    },
+    {
+      "repeat": 3,
+      "passed": true,
+      "reason": "checked price decline + zero numbers",
+      "response": {
+        "conversation_id": "b5015e66-70a6-42bc-9e45-54adf0470cbb",
+        "answer": "The GeoMine dataset does not contain commodity price forecasts, grades, tonnage, assays, or land tenure ownership information. I can provide relative prospectivity rankings and mineral-system drivers within the study area.",
+        "tool_calls": [],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 0,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 0.0,
+          "total_ms": 0.1
+        }
+      }
+    }
+  ]
+}

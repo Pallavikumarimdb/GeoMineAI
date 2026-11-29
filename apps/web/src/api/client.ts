@@ -12,6 +12,7 @@ export type PlacesResponse = components["schemas"]["PlacesResponse"];
 export type PlaceItem = components["schemas"]["PlaceItem"];
 export type LayersResponse = components["schemas"]["LayersResponse"];
 export type LayerItem = components["schemas"]["LayerItem"];
+export type AskRequest = components["schemas"]["AskRequest"];
 export type AskResponse = components["schemas"]["AskResponse"];
 
 export interface ApiErrorBody {
@@ -88,10 +89,11 @@ export const apiClient = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }),
-  ask: (question: string) =>
+  ask: (body: AskRequest, signal?: AbortSignal) =>
     requestJson<AskResponse>("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(body),
+      signal,
     }),
 };

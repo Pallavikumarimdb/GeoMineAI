@@ -1,0 +1,37 @@
+{
+  "id": "held03",
+  "question": "What is the 50 km buffered spatial CV AUC for baseline vs no_high_risk?",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked get_validation_summary + AUC + n=25",
+      "response": {
+        "conversation_id": "a1fa7710-e31c-45e4-a6a7-c8f3842d8b19",
+        "answer": "Baseline spatial block CV (25 deposits across 8 blocks in two districts) achieves pooled AUC 0.8982187298751481 and capture@10% 0.8. Caveat: Indicative only: 25 positive cells in 8 spatial blocks across 2 districts; top models' 95% block-bootstrap CIs overlap. Under 50 km buffering (n=20 deposits), baseline remains higher than GA comparison maps.",
+        "tool_calls": [
+          {
+            "name": "get_validation_summary",
+            "arguments": {},
+            "endpoint": "GET /meta",
+            "status": 200,
+            "duration_ms": 4.44
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 11,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.3,
+          "tools_ms": 4.7,
+          "total_ms": 6.3
+        }
+      }
+    }
+  ]
+}

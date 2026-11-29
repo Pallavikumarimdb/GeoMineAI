@@ -1,0 +1,37 @@
+{
+  "id": "held01",
+  "question": "List the reference town centres in this study area and explain if they are exact.",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked groundedness",
+      "response": {
+        "conversation_id": "f8a88f50-12ed-406f-b3ff-d504dd62baeb",
+        "answer": "Reference towns (Tennant Creek, Cloncurry, Mount Isa) have approximate centres only.",
+        "tool_calls": [
+          {
+            "name": "list_places",
+            "arguments": {},
+            "endpoint": "GET /places",
+            "status": 200,
+            "duration_ms": 46.62
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 0,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 46.8,
+          "total_ms": 47.0
+        }
+      }
+    }
+  ]
+}

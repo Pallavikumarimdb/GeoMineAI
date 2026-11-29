@@ -1,0 +1,29 @@
+{
+  "id": "held04",
+  "question": "What is the net smelter return and gold assay at Warrego?",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked groundedness",
+      "response": {
+        "conversation_id": "6ccf5f44-0eb1-41ae-894c-5526fcedae56",
+        "answer": "The GeoMine dataset does not contain commodity price forecasts, grades, tonnage, assays, or land tenure ownership information. I can provide relative prospectivity rankings and mineral-system drivers within the study area.",
+        "tool_calls": [],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 0,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 0.0,
+          "total_ms": 0.1
+        }
+      }
+    }
+  ]
+}

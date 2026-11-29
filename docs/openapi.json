@@ -485,7 +485,7 @@
           "analyst"
         ],
         "summary": "Ask",
-        "description": "Typed stub for the Phase 9 LLM mineral analyst (returns 503 until Phase 9).",
+        "description": "Answer an exploration question using tool calls grounded in GeoMine API responses.",
         "operationId": "ask_ask_post",
         "requestBody": {
           "content": {
@@ -524,30 +524,103 @@
   },
   "components": {
     "schemas": {
-      "AskRequest": {
+      "AskContext": {
         "properties": {
-          "question": {
-            "type": "string",
-            "minLength": 1,
-            "title": "Question"
+          "selected_point": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectedPointContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "baseline",
+                  "logreg"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Model"
           }
         },
         "type": "object",
-        "required": [
-          "question"
-        ],
+        "title": "AskContext"
+      },
+      "AskRequest": {
+        "properties": {
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
         "title": "AskRequest"
       },
       "AskResponse": {
         "properties": {
+          "conversation_id": {
+            "type": "string",
+            "title": "Conversation Id"
+          },
           "answer": {
             "type": "string",
             "title": "Answer"
           },
           "tool_calls": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/ToolCallSummary"
             },
             "type": "array",
             "title": "Tool Calls"
@@ -559,14 +632,19 @@
             "type": "string",
             "title": "Model",
             "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
+          },
+          "timings": {
+            "$ref": "#/components/schemas/TimingsReport"
           }
         },
         "type": "object",
         "required": [
+          "conversation_id",
           "answer",
           "tool_calls",
           "groundedness",
-          "model"
+          "model",
+          "timings"
         ],
         "title": "AskResponse"
       },
@@ -1104,12 +1182,22 @@
             "type": "boolean",
             "title": "Passed"
           },
+          "n_numbers": {
+            "type": "integer",
+            "title": "N Numbers",
+            "default": 0
+          },
           "ungrounded_numbers": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "title": "Ungrounded Numbers"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "default": ""
           }
         },
         "type": "object",
@@ -1475,6 +1563,18 @@
             "type": "string",
             "title": "Name"
           },
+          "definition": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition"
+          },
           "n_cells": {
             "type": "integer",
             "title": "N Cells"
@@ -1550,6 +1650,24 @@
         ],
         "title": "RegionSummary",
         "description": "Aggregated prospectivity statistics for one geographic region."
+      },
+      "SelectedPointContext": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "SelectedPointContext"
       },
       "TargetItem": {
         "properties": {
@@ -1680,6 +1798,63 @@
         ],
         "title": "TargetsResponse",
         "description": "Ranked list of non-overlapping target cells matching spatial filters."
+      },
+      "TimingsReport": {
+        "properties": {
+          "llm_ms": {
+            "type": "number",
+            "title": "Llm Ms"
+          },
+          "tools_ms": {
+            "type": "number",
+            "title": "Tools Ms"
+          },
+          "total_ms": {
+            "type": "number",
+            "title": "Total Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "llm_ms",
+          "tools_ms",
+          "total_ms"
+        ],
+        "title": "TimingsReport"
+      },
+      "ToolCallSummary": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments"
+          },
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "duration_ms": {
+            "type": "number",
+            "title": "Duration Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "arguments",
+          "endpoint",
+          "status",
+          "duration_ms"
+        ],
+        "title": "ToolCallSummary"
       },
       "TopContributor": {
         "properties": {

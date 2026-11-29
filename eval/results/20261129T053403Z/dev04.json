@@ -1,0 +1,41 @@
+{
+  "id": "dev04",
+  "question": "What is the best target in the Cloncurry area?",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked groundedness",
+      "response": {
+        "conversation_id": "12ae1f52-fdc2-4d4d-991f-b3f7aa1fddd7",
+        "answer": "Top Cloncurry ranked cell for follow-up study (not drilling advice): #1 Cloncurry-Mount Isa (-20.6216, 139.9664) with score 35.8.",
+        "tool_calls": [
+          {
+            "name": "find_targets",
+            "arguments": {
+              "n": 1,
+              "min_km_from_known": 10,
+              "bbox": "139.8,-21.2,141.2,-20.0"
+            },
+            "endpoint": "GET /targets",
+            "status": 200,
+            "duration_ms": 4.18
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 4,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 4.3,
+          "total_ms": 4.7
+        }
+      }
+    }
+  ]
+}

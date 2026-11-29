@@ -10,8 +10,6 @@ from fastapi.responses import FileResponse
 
 from geomine_api.errors import APIError
 from geomine_api.schemas import (
-    AskRequest,
-    AskResponse,
     CellResponse,
     CompareRequest,
     CompareResponse,
@@ -183,14 +181,3 @@ def layer_png(request: Request, name: str) -> FileResponse:
         raise APIError(404, "not_found", f"Layer image '{name}.png' not found.")
     etag = f'"{st.meta["config_hash"]}-{name}"'
     return FileResponse(png_path, media_type="image/png", headers={"ETag": etag})
-
-
-@router.post("/ask", response_model=AskResponse, tags=["analyst"])
-def ask(_body: AskRequest) -> AskResponse:
-    """Typed stub for the Phase 9 LLM mineral analyst (returns 503 until Phase 9)."""
-    raise APIError(
-        503,
-        "analyst_unavailable",
-        "The AI mineral analyst (/ask) is not enabled in Phase 7.",
-        hint="Use /cell, /explain, /targets, /compare, and /meta directly.",
-    )

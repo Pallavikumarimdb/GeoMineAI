@@ -1,0 +1,57 @@
+{
+  "id": "dev02",
+  "question": "Compare the Tennant Creek district (lat -19.65, lon 134.19, radius 100 km) to Cloncurry-Mount Isa (lat -20.70, lon 140.00, radius 100 km).",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked compare_regions + region definition",
+      "response": {
+        "conversation_id": "b8af0cef-2bb1-4bad-8ec1-bafdb5ce150b",
+        "answer": "Side-by-side comparison (East of Tennant Creek def {'type': 'bbox', 'bbox': [134.25, -20.1, 135.25, -19.2]} vs Mount Isa def {'type': 'bbox', 'bbox': [139.0, -21.2, 140.0, -20.2]}): East of Tennant Creek mean score 33.7 (p90 47.4, 4 deposits) vs Mount Isa mean score 18.5 (p90 26.4, 1 deposits). Difference (A - B) mean score: 15.2.",
+        "tool_calls": [
+          {
+            "name": "compare_regions",
+            "arguments": {
+              "region_a": {
+                "name": "East of Tennant Creek",
+                "bbox": [
+                  134.25,
+                  -20.1,
+                  135.25,
+                  -19.2
+                ]
+              },
+              "region_b": {
+                "name": "Mount Isa",
+                "bbox": [
+                  139.0,
+                  -21.2,
+                  140.0,
+                  -20.2
+                ]
+              },
+              "model": "baseline"
+            },
+            "endpoint": "POST /compare",
+            "status": 200,
+            "duration_ms": 42.17
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 15,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.4,
+          "tools_ms": 42.5,
+          "total_ms": 45.9
+        }
+      }
+    }
+  ]
+}

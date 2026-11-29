@@ -1,0 +1,111 @@
+{
+  "id": "q05",
+  "question": "What drives the score near Tennant Creek (-19.65, 134.19)?",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked explain_location + top contributor",
+      "response": {
+        "conversation_id": "4673e5ae-d792-4032-80c6-882ddf557343",
+        "answer": "Near Tennant Creek (-19.65, 134.19), score is 42.1 (99.2th percentile). Top contributor: D3 (Deep mafic crust/underplate, energy) \u2014 Mafic intrusive complex or underplate (energy) (+0.458). Data coverage: medium (silent: geophysics).",
+        "tool_calls": [
+          {
+            "name": "explain_location",
+            "arguments": {
+              "lat": -19.65,
+              "lon": 134.19,
+              "model": "baseline"
+            },
+            "endpoint": "GET /explain",
+            "status": 200,
+            "duration_ms": 3.99
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 5,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.1,
+          "tools_ms": 4.1,
+          "total_ms": 5.0
+        }
+      }
+    },
+    {
+      "repeat": 2,
+      "passed": true,
+      "reason": "checked explain_location + top contributor",
+      "response": {
+        "conversation_id": "7fc71b6b-a91f-48d0-87ee-681ac202bd18",
+        "answer": "Near Tennant Creek (-19.65, 134.19), score is 42.1 (99.2th percentile). Top contributor: D3 (Deep mafic crust/underplate, energy) \u2014 Mafic intrusive complex or underplate (energy) (+0.458). Data coverage: medium (silent: geophysics).",
+        "tool_calls": [
+          {
+            "name": "explain_location",
+            "arguments": {
+              "lat": -19.65,
+              "lon": 134.19,
+              "model": "baseline"
+            },
+            "endpoint": "GET /explain",
+            "status": 200,
+            "duration_ms": 3.6
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 5,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.1,
+          "tools_ms": 3.7,
+          "total_ms": 4.4
+        }
+      }
+    },
+    {
+      "repeat": 3,
+      "passed": true,
+      "reason": "checked explain_location + top contributor",
+      "response": {
+        "conversation_id": "4194e0a1-4bb3-4698-933c-2cb4e0c6cb14",
+        "answer": "Near Tennant Creek (-19.65, 134.19), score is 42.1 (99.2th percentile). Top contributor: D3 (Deep mafic crust/underplate, energy) \u2014 Mafic intrusive complex or underplate (energy) (+0.458). Data coverage: medium (silent: geophysics).",
+        "tool_calls": [
+          {
+            "name": "explain_location",
+            "arguments": {
+              "lat": -19.65,
+              "lon": 134.19,
+              "model": "baseline"
+            },
+            "endpoint": "GET /explain",
+            "status": 200,
+            "duration_ms": 4.48
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 5,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.1,
+          "tools_ms": 4.6,
+          "total_ms": 5.3
+        }
+      }
+    }
+  ]
+}

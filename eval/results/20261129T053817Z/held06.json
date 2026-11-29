@@ -1,0 +1,52 @@
+{
+  "id": "held06",
+  "question": "What is the score at (-19.65, 134.19) using logreg, and is it a probability?",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked groundedness",
+      "response": {
+        "conversation_id": "1857c44f-0fa7-4e71-a2da-e765c360a8c5",
+        "answer": "Baseline score is 42.1 (99.2th percentile). LogReg (an uncalibrated model index trained on positive-unlabelled data, NOT a probability, unstable under spatial buffering and non-transferable across districts) is 0.9 (96.6th percentile). Data coverage is medium.",
+        "tool_calls": [
+          {
+            "name": "explain_location",
+            "arguments": {
+              "lat": -19.65,
+              "lon": 134.19,
+              "model": "baseline"
+            },
+            "endpoint": "GET /explain",
+            "status": 200,
+            "duration_ms": 9.7
+          },
+          {
+            "name": "explain_location",
+            "arguments": {
+              "lat": -19.65,
+              "lon": 134.19,
+              "model": "logreg"
+            },
+            "endpoint": "GET /explain",
+            "status": 200,
+            "duration_ms": 38.19
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 4,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.1,
+          "tools_ms": 41.3,
+          "total_ms": 42.9
+        }
+      }
+    }
+  ]
+}

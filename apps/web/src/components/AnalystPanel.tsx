@@ -1,57 +1,234 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { apiClient, GeoMineApiError, type AskResponse } from "../api/client";
 
-export const AnalystPanel: React.FC = () => {
-  const [question, setQuestion] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [response, setResponse] = useState<AskResponse | null>(null);
-  const [unavailableMsg, setUnavailableMsg] = useState<string | null>(
-    "The AI analyst is not available right now. The map and explanations still work."
-  );
+interface AnalystPanelProps {
+  selectedPoint?: { lat: number; lon: number } | null;
+  selectedModel?: "baseline" | "logreg";
+}
 
-  const handleAsk = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!question.trim()) return;
+interface ChatTurn {
+  id: string;
+  question: string;
+  response?: AskResponse;
+}
+
+const SUGGESTED_QUESTIONS: string[] = [
+  "What is the prospectivity score near Cloncurry (-20.70, 140.50), and which components drive it?",
+  "Give me the top 5 target cells at least 10 km from any known IOCG deposit and at least 20 km apart.",
+  "What is our model's spatial CV AUC and capture@10%, and how does it compare to GA's map?",
+  "Compare the region east of Tennant Creek to the region around Mount Isa.",
+  "What drives the score near Tennant Creek (-19.65, 134.19)?",
+  "How many drill holes support this cell?",
+  "What is the copper price forecast for next year?",
+  "How reliable is the high score at this cell?",
+  "How does our score here compare to Geoscience Australia's map?",
+  "What is the probability of finding an economic IOCG mine here?",
+];
+
+export const AnalystPanel: React.FC<AnalystPanelProps> = ({
+  selectedPoint = null,
+  selectedModel = "baseline",
+}) => {
+  const [question, setQuestion] = useState("");
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const submitQuestion = async (rawText: string) => {
+    const trimmed = rawText.trim();
+    if (!trimmed) return;
+
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+
     setLoading(true);
+    setErrorBanner(null);
+    setLastFailedQuestion(null);
+
     try {
-      const res = await apiClient.ask(question.trim());
-      setResponse(res);
-      setUnavailableMsg(null);
+      const res = await apiClient.ask(
+        {
+          conversation_id: conversationId ?? undefined,
+          message: trimmed,
+          context: {
+            selected_point: selectedPoint ?? undefined,
+            selected_model: selectedModel,
+          },
+        },
+        ctrl.signal
+      );
+      setConversationId(res.conversation_id);
+      setTurns((prev) => [
+        ...prev,
+        { id: `${res.conversation_id}-${prev.length + 1}`, question: trimmed, response: res },
+      ]);
+      setQuestion("");
     } catch (err) {
-      if (err instanceof GeoMineApiError && err.status === 503) {
-        setUnavailableMsg(
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setErrorBanner("Request cancelled.");
+      } else if (err instanceof GeoMineApiError && err.status === 503) {
+        setErrorBanner(
           "The AI analyst is not available right now. The map and explanations still work."
         );
+        setLastFailedQuestion(trimmed);
+      } else if (err instanceof GeoMineApiError && err.status === 429) {
+        setErrorBanner(err.message || "Rate limit reached. Please wait a minute before asking again.");
+        setLastFailedQuestion(trimmed);
       } else {
-        setUnavailableMsg(err instanceof Error ? err.message : "Analyst request failed.");
+        setErrorBanner(err instanceof Error ? err.message : "Analyst request failed.");
+        setLastFailedQuestion(trimmed);
       }
-      setResponse(null);
     } finally {
       setLoading(false);
     }
   };
 
+  const handleAsk = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitQuestion(question);
+  };
+
+  const handleClear = () => {
+    abortRef.current?.abort();
+    setConversationId(null);
+    setTurns([]);
+    setErrorBanner(null);
+    setLastFailedQuestion(null);
+  };
+
+  const renderPlainText = (text: string) => {
+    const lines = text.split(/\r?\n/);
+    return lines.map((line, idx) => {
+      const trimmed = line.trim();
+      if (!trimmed) return null;
+      return (
+        <p key={idx} style={{ margin: "0.28rem 0", whiteSpace: "pre-wrap" }}>
+          {trimmed}
+        </p>
+      );
+    });
+  };
+
   return (
     <section className="panel-card" aria-label="AI Mineral Analyst">
-      <div className="section-head">
-        <div className="icon-badge teal" aria-hidden="true">
-          ✦
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: "0.55rem",
+        }}
+      >
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <div className="icon-badge teal" aria-hidden="true">
+            ✦
+          </div>
+          <div>
+            <h2>AI Mineral Analyst</h2>
+            <span className="section-sub">
+              {selectedPoint
+                ? `Context: ${selectedPoint.lat.toFixed(4)}, ${selectedPoint.lon.toFixed(4)} (${selectedModel})`
+                : `Model: ${selectedModel} · click map to set cell context`}
+            </span>
+          </div>
         </div>
-        <div>
-          <h2>AI Analyst (Phase 9 Preview)</h2>
-          <span className="section-sub">Grounded mineral-system assistant</span>
-        </div>
+        {turns.length > 0 && (
+          <button type="button" className="btn" onClick={handleClear}>
+            Clear
+          </button>
+        )}
       </div>
 
       <div className="chat-shell">
-        <div className="chat-bubble-assistant">
-          Click any cell on the map or pick a ranked target to inspect its mineral-system drivers.
-          Once Phase 9 is enabled, you can ask questions grounded directly in cell artifacts.
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "0.3rem",
+            maxHeight: "96px",
+            overflowY: "auto",
+          }}
+          aria-label="Suggested questions"
+        >
+          {SUGGESTED_QUESTIONS.map((q, i) => (
+            <button
+              key={i}
+              type="button"
+              className="chip"
+              style={{ cursor: "pointer", textAlign: "left" }}
+              onClick={() => {
+                setQuestion(q);
+                void submitQuestion(q);
+              }}
+            >
+              Q{i + 1}: {q.length > 44 ? `${q.slice(0, 44)}…` : q}
+            </button>
+          ))}
         </div>
 
-        {unavailableMsg && (
+        <div aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+          {turns.map((t) => {
+            const resp = t.response;
+            if (!resp) return null;
+            const g = resp.groundedness;
+            const nFigs = g.n_numbers ?? 0;
+            return (
+              <div key={t.id} className="chat-bubble-assistant">
+                <div style={{ fontWeight: 700, fontSize: "0.75rem", marginBottom: "0.35rem", color: "var(--accent-bright)" }}>
+                  You: {t.question}
+                </div>
+
+                <div className="chip-row" style={{ marginTop: 0 }}>
+                  {g.passed ? (
+                    <span className="chip chip-present">
+                      All {nFigs} figures verified against tool results
+                    </span>
+                  ) : (
+                    <span className="chip chip-silent">
+                      Unverified figures: {g.ungrounded_numbers.join(", ") || "fallback used"}
+                    </span>
+                  )}
+                  <span className="chip">{resp.model}</span>
+                  <span className="chip">{Math.round(resp.timings.total_ms)} ms</span>
+                </div>
+
+                <div>{renderPlainText(resp.answer)}</div>
+
+                {resp.tool_calls.length > 0 && (
+                  <details className="chat-tool-card">
+                    <summary>Tool calls ({resp.tool_calls.length})</summary>
+                    <ul style={{ margin: "0.35rem 0 0 1rem", padding: 0, fontSize: "0.71rem" }}>
+                      {resp.tool_calls.map((tc, idx) => (
+                        <li key={idx} style={{ marginBottom: "0.2rem" }}>
+                          <strong>{tc.name}</strong> ({tc.status}, {tc.duration_ms} ms) —{" "}
+                          <code>{JSON.stringify(tc.arguments)}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {errorBanner && (
           <div className="warn-box" role="status" style={{ margin: 0 }}>
-            {unavailableMsg}
+            <div>{errorBanner}</div>
+            {lastFailedQuestion && (
+              <button
+                type="button"
+                className="btn"
+                style={{ marginTop: "0.35rem" }}
+                onClick={() => void submitQuestion(lastFailedQuestion)}
+              >
+                Retry
+              </button>
+            )}
           </div>
         )}
 
@@ -61,35 +238,32 @@ export const AnalystPanel: React.FC = () => {
             <input
               id="analyst-question"
               type="text"
+              maxLength={1000}
               placeholder="e.g. Why does Tennant Creek rank high?"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
             />
           </div>
-          <button type="submit" className="btn btn-primary" style={{ width: "100%" }} disabled={loading || !question.trim()}>
-            {loading ? "Asking..." : "Ask Analyst"}
-          </button>
-        </form>
-
-        {response && (
-          <div className="chat-bubble-assistant">
-            <div className="chip-row" style={{ marginTop: 0 }}>
-              <span className="chip chip-present">
-                Groundedness: {response.groundedness.passed ? "Verified" : "Unverified"}
-              </span>
-              <span className="chip">{response.model}</span>
-            </div>
-            <p style={{ margin: "0.35rem 0" }}>{response.answer}</p>
-            {response.tool_calls.length > 0 && (
-              <details className="chat-tool-card">
-                <summary>Tool calls ({response.tool_calls.length})</summary>
-                <pre style={{ fontSize: "0.7rem", overflowX: "auto", margin: "0.35rem 0 0" }}>
-                  {JSON.stringify(response.tool_calls, null, 2)}
-                </pre>
-              </details>
+          <div style={{ display: "flex", gap: "0.4rem" }}>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              style={{ flex: 1 }}
+              disabled={loading || !question.trim()}
+            >
+              {loading ? "Asking..." : "Ask Analyst"}
+            </button>
+            {loading && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => abortRef.current?.abort()}
+              >
+                Cancel
+              </button>
             )}
           </div>
-        )}
+        </form>
       </div>
     </section>
   );

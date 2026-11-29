@@ -399,7 +399,9 @@ def get_targets(
     )
 
 
-def _region_mask(store: ArtifactStore, spec: RegionSpec, label: str) -> tuple[np.ndarray, str]:
+def _region_mask(
+    store: ArtifactStore, spec: RegionSpec, label: str
+) -> tuple[np.ndarray, str, dict[str, Any]]:
     if spec.bbox is not None:
         minlon, minlat, maxlon, maxlat = spec.bbox
         if minlon >= maxlon or minlat >= maxlat:
@@ -411,7 +413,8 @@ def _region_mask(store: ArtifactStore, spec: RegionSpec, label: str) -> tuple[np
             & (store.lat <= maxlat)
         )
         name = spec.name or f"bbox({minlon:.2f},{minlat:.2f},{maxlon:.2f},{maxlat:.2f})"
-        return mask, name
+        defn = {"type": "bbox", "bbox": [minlon, minlat, maxlon, maxlat]}
+        return mask, name, defn
 
     if spec.lat is not None and spec.lon is not None and spec.radius_km is not None:
         validate_lonlat_in_bbox(spec.lat, spec.lon, store.meta["grid"]["bounds_wgs84"])
@@ -421,7 +424,8 @@ def _region_mask(store: ArtifactStore, spec: RegionSpec, label: str) -> tuple[np
         dy = store.y_m - cy
         mask = (dx * dx + dy * dy) <= (r_m * r_m)
         name = spec.name or f"circle({spec.lat:.2f},{spec.lon:.2f},r={spec.radius_km:.0f}km)"
-        return mask, name
+        defn = {"type": "circle", "lat": spec.lat, "lon": spec.lon, "radius_km": spec.radius_km}
+        return mask, name, defn
 
     raise APIError(
         422,
@@ -431,7 +435,7 @@ def _region_mask(store: ArtifactStore, spec: RegionSpec, label: str) -> tuple[np
 
 
 def _summarize_region(
-    store: ArtifactStore, mask: np.ndarray, name: str, model: str
+    store: ArtifactStore, mask: np.ndarray, name: str, model: str, definition: dict[str, Any]
 ) -> RegionSummary:
     if not np.any(mask):
         raise APIError(404, "no_data_at_location", f"Region '{name}' contains 0 valid cells.")
@@ -456,6 +460,7 @@ def _summarize_region(
 
     return RegionSummary(
         name=name,
+        definition=definition,
         n_cells=n_cells,
         area_km2=round(float(store.area_km2[mask].sum()), 1),
         score_mean=round(float(np.mean(sc)), 1),
@@ -479,11 +484,11 @@ def _summarize_region(
 def compare_regions(store: ArtifactStore, req: CompareRequest) -> CompareResponse:
     """Compare prospectivity statistics between two geographic regions."""
     _validate_model(req.model)
-    mask_a, name_a = _region_mask(store, req.region_a, "region_a")
-    mask_b, name_b = _region_mask(store, req.region_b, "region_b")
+    mask_a, name_a, defn_a = _region_mask(store, req.region_a, "region_a")
+    mask_b, name_b, defn_b = _region_mask(store, req.region_b, "region_b")
 
-    sum_a = _summarize_region(store, mask_a, name_a, req.model)
-    sum_b = _summarize_region(store, mask_b, name_b, req.model)
+    sum_a = _summarize_region(store, mask_a, name_a, req.model, defn_a)
+    sum_b = _summarize_region(store, mask_b, name_b, req.model, defn_b)
 
     diff = {
         "score_mean": round(sum_a.score_mean - sum_b.score_mean, 1),

@@ -245,6 +245,74 @@ describe("GeoMine Web", () => {
     vi.restoreAllMocks();
   });
 
+  it("renders AnalystPanel success, unverified warning, and 429 rate-limit states", async () => {
+    const user = userEvent.setup();
+    const spy = vi
+      .spyOn(apiClient, "ask")
+      .mockResolvedValueOnce({
+        conversation_id: "conv-1",
+        answer: "Score is 15.3 (76.1st percentile).",
+        tool_calls: [
+          {
+            name: "explain_location",
+            arguments: { lat: -20.7, lon: 140.5 },
+            endpoint: "GET /explain",
+            status: 200,
+            duration_ms: 12.4,
+          },
+        ],
+        groundedness: {
+          checked: true,
+          passed: true,
+          n_numbers: 2,
+          ungrounded_numbers: [],
+          notes: "All figures verified.",
+        },
+        model: "mock-llm",
+        timings: { llm_ms: 10.0, tools_ms: 12.4, total_ms: 22.4 },
+      })
+      .mockResolvedValueOnce({
+        conversation_id: "conv-1",
+        answer: "Verified fallback values.",
+        tool_calls: [],
+        groundedness: {
+          checked: true,
+          passed: false,
+          n_numbers: 1,
+          ungrounded_numbers: ["99.9"],
+          notes: "Fallback used.",
+        },
+        model: "mock-llm",
+        timings: { llm_ms: 5.0, tools_ms: 0.0, total_ms: 5.0 },
+      })
+      .mockRejectedValueOnce(
+        new GeoMineApiError(429, "rate_limited", "Too many AI analyst requests.")
+      );
+
+    render(<AnalystPanel selectedPoint={{ lat: -20.7, lon: 140.5 }} selectedModel="baseline" />);
+    await user.type(screen.getByLabelText(/Ask an exploration question/i), "Score here?");
+    await user.click(screen.getByRole("button", { name: /Ask Analyst/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/All 2 figures verified against tool results/i)).toBeInTheDocument();
+      expect(screen.getByText(/Tool calls \(1\)/i)).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByLabelText(/Ask an exploration question/i), "Follow up?");
+    await user.click(screen.getByRole("button", { name: /Ask Analyst/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Unverified figures: 99.9/i)).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByLabelText(/Ask an exploration question/i), "Third?");
+    await user.click(screen.getByRole("button", { name: /Ask Analyst/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("status")).toHaveTextContent(/Too many AI analyst requests/i);
+    });
+    expect(spy).toHaveBeenCalledTimes(3);
+    vi.restoreAllMocks();
+  });
+
   it("keeps the permanent not-a-probability banner visible in App", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
     const { App } = await import("../src/App");

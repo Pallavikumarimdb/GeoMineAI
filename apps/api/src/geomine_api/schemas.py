@@ -243,6 +243,7 @@ class RegionSummary(BaseModel):
     """Aggregated prospectivity statistics for one geographic region."""
 
     name: str
+    definition: dict[str, Any] | None = None
     n_cells: int
     area_km2: float
     score_mean: float
@@ -298,19 +299,55 @@ class LayersResponse(BaseModel):
     layers: list[LayerItem]
 
 
+class SelectedPointContext(BaseModel):
+    lat: float
+    lon: float
+
+
+class AskContext(BaseModel):
+    selected_point: SelectedPointContext | None = None
+    selected_model: Literal["baseline", "logreg"] | None = None
+
+
 class AskRequest(BaseModel):
-    question: str = Field(..., min_length=1)
+    conversation_id: str | None = None
+    message: str | None = Field(default=None, min_length=1, max_length=1000)
+    question: str | None = Field(default=None, min_length=1, max_length=1000)
+    context: AskContext | None = None
+
+    def resolved_message(self) -> str:
+        text = (self.message or self.question or "").strip()
+        if not text:
+            raise ValueError("Either 'message' or 'question' must be non-empty.")
+        return text
+
+
+class ToolCallSummary(BaseModel):
+    name: str
+    arguments: dict[str, Any]
+    endpoint: str
+    status: int
+    duration_ms: float
 
 
 class GroundednessReport(BaseModel):
     checked: bool
     passed: bool
+    n_numbers: int = 0
     ungrounded_numbers: list[str]
+    notes: str = ""
+
+
+class TimingsReport(BaseModel):
+    llm_ms: float
+    tools_ms: float
+    total_ms: float
 
 
 class AskResponse(BaseModel):
+    conversation_id: str
     answer: str
-    tool_calls: list[dict[str, Any]]
+    tool_calls: list[ToolCallSummary]
     groundedness: GroundednessReport
     model: str = Field(
         description=(
@@ -318,3 +355,4 @@ class AskResponse(BaseModel):
             "trained on positive-unlabelled data, NOT a probability)"
         )
     )
+    timings: TimingsReport

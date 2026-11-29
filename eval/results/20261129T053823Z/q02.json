@@ -1,0 +1,111 @@
+{
+  "id": "q02",
+  "question": "Give me the top 5 target cells at least 10 km from any known IOCG deposit and at least 20 km apart.",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked find_targets + ranked cells",
+      "response": {
+        "conversation_id": "1d866bc0-4c5f-4d19-bd1a-5d86d0a98316",
+        "answer": "Top 5 ranked target cells for follow-up study (not drilling advice), districts: Tennant Creek:\n- #1 Tennant Creek (-19.9064, 134.8492): score 75.3 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.473)\n- #2 Tennant Creek (-19.3281, 133.9571): score 71.8 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.469)\n- #3 Tennant Creek (-19.8506, 133.9272): score 68.8 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.473)\n- #4 Tennant Creek (-19.9522, 134.332): score 66.5 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.474)\n- #5 Tennant Creek (-19.4097, 134.4743): score 59.2 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.469)",
+        "tool_calls": [
+          {
+            "name": "find_targets",
+            "arguments": {
+              "n": 5,
+              "min_km_from_known": 10,
+              "min_spacing_km": 20
+            },
+            "endpoint": "GET /targets",
+            "status": 200,
+            "duration_ms": 12.31
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 31,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.1,
+          "tools_ms": 12.4,
+          "total_ms": 13.9
+        }
+      }
+    },
+    {
+      "repeat": 2,
+      "passed": true,
+      "reason": "checked find_targets + ranked cells",
+      "response": {
+        "conversation_id": "f3a82030-bd39-4651-9044-2a7580bf8d6f",
+        "answer": "Top 5 ranked target cells for follow-up study (not drilling advice), districts: Tennant Creek:\n- #1 Tennant Creek (-19.9064, 134.8492): score 75.3 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.473)\n- #2 Tennant Creek (-19.3281, 133.9571): score 71.8 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.469)\n- #3 Tennant Creek (-19.8506, 133.9272): score 68.8 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.473)\n- #4 Tennant Creek (-19.9522, 134.332): score 66.5 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.474)\n- #5 Tennant Creek (-19.4097, 134.4743): score 59.2 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.469)",
+        "tool_calls": [
+          {
+            "name": "find_targets",
+            "arguments": {
+              "n": 5,
+              "min_km_from_known": 10,
+              "min_spacing_km": 20
+            },
+            "endpoint": "GET /targets",
+            "status": 200,
+            "duration_ms": 11.35
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 31,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.1,
+          "tools_ms": 11.4,
+          "total_ms": 13.0
+        }
+      }
+    },
+    {
+      "repeat": 3,
+      "passed": true,
+      "reason": "checked find_targets + ranked cells",
+      "response": {
+        "conversation_id": "fc780151-1a33-469c-84b8-fce43a348b01",
+        "answer": "Top 5 ranked target cells for follow-up study (not drilling advice), districts: Tennant Creek:\n- #1 Tennant Creek (-19.9064, 134.8492): score 75.3 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.473)\n- #2 Tennant Creek (-19.3281, 133.9571): score 71.8 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.469)\n- #3 Tennant Creek (-19.8506, 133.9272): score 68.8 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.473)\n- #4 Tennant Creek (-19.9522, 134.332): score 66.5 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.474)\n- #5 Tennant Creek (-19.4097, 134.4743): score 59.2 (100.0th percentile) \u2014 Mafic intrusive complex or underplate (energy) (+0.469)",
+        "tool_calls": [
+          {
+            "name": "find_targets",
+            "arguments": {
+              "n": 5,
+              "min_km_from_known": 10,
+              "min_spacing_km": 20
+            },
+            "endpoint": "GET /targets",
+            "status": 200,
+            "duration_ms": 12.06
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 31,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.1,
+          "tools_ms": 12.2,
+          "total_ms": 13.9
+        }
+      }
+    }
+  ]
+}

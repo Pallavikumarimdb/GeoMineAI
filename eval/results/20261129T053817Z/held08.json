@@ -1,0 +1,41 @@
+{
+  "id": "held08",
+  "question": "Give me 3 targets at least 20 km from known deposits with high data coverage.",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked groundedness",
+      "response": {
+        "conversation_id": "00e9747b-a23a-4218-a6c4-95b2c08fedff",
+        "answer": "Found 3 high-coverage targets >=20 km from known deposits.",
+        "tool_calls": [
+          {
+            "name": "find_targets",
+            "arguments": {
+              "n": 3,
+              "min_km_from_known": 20,
+              "min_confidence": "high"
+            },
+            "endpoint": "GET /targets",
+            "status": 200,
+            "duration_ms": 14.92
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 2,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.2,
+          "tools_ms": 15.2,
+          "total_ms": 16.7
+        }
+      }
+    }
+  ]
+}

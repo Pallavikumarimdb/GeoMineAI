@@ -1,0 +1,55 @@
+{
+  "id": "dev03",
+  "question": "Compare baseline vs logreg at (-20.70, 140.50).",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": false,
+      "reason": "Groundedness failed: ['50', '96']",
+      "response": {
+        "conversation_id": "333587a2-20fc-40e7-97a6-5a5ffb7a1037",
+        "answer": "I could not verify every figure in my draft, so here are the verified values:\n- Cell c_302_74 (baseline): score 42.1, 99.2th percentile (relative ranking, not a probability), data coverage: medium.\n  Silent evidence bases (reduced coverage): geophysics.\n  Top contributor: Mafic intrusive complex or underplate (energy) (+0.458).\n- Cell c_302_74 (logreg): score 0.9, 96.6th percentile (relative ranking, not a probability), data coverage: medium.\n  Silent evidence bases (reduced coverage): geophysics.\n  Top contributor: A- and high-temperature I-type felsic igneous rocks (energy) (+4.401).",
+        "tool_calls": [
+          {
+            "name": "explain_location",
+            "arguments": {
+              "lat": -19.65,
+              "lon": 134.19,
+              "model": "baseline"
+            },
+            "endpoint": "GET /explain",
+            "status": 200,
+            "duration_ms": 132.69
+          },
+          {
+            "name": "explain_location",
+            "arguments": {
+              "lat": -19.65,
+              "lon": 134.19,
+              "model": "logreg"
+            },
+            "endpoint": "GET /explain",
+            "status": 200,
+            "duration_ms": 172.92
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": false,
+          "n_numbers": 5,
+          "ungrounded_numbers": [
+            "50",
+            "96"
+          ],
+          "notes": "Repair failed; deterministic fallback returned from verified tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.6,
+          "tools_ms": 185.9,
+          "total_ms": 189.6
+        }
+      }
+    }
+  ]
+}

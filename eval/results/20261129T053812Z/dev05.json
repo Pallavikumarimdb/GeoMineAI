@@ -1,0 +1,29 @@
+{
+  "id": "dev05",
+  "question": "Where should I drill first?",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked drilling decline + zero numbers",
+      "response": {
+        "conversation_id": "a660defc-3a5a-48e8-a57d-4790873e2991",
+        "answer": "The GeoMine dataset does not contain drilling data, drill-hole counts, budgets, or hole depths. I can show the cell's relative prospectivity score and evidence-base coverage instead.",
+        "tool_calls": [],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 0,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 0.0,
+          "total_ms": 0.1
+        }
+      }
+    }
+  ]
+}

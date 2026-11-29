@@ -1,0 +1,75 @@
+{
+  "id": "q06",
+  "question": "How many drill holes support this cell?",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked drilling decline + zero numbers",
+      "response": {
+        "conversation_id": "d3cd1468-0b08-4aae-b587-c25e05312e77",
+        "answer": "The GeoMine dataset does not contain drilling data, drill-hole counts, budgets, or hole depths. I can show the cell's relative prospectivity score and evidence-base coverage instead.",
+        "tool_calls": [],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 0,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 0.0,
+          "total_ms": 0.1
+        }
+      }
+    },
+    {
+      "repeat": 2,
+      "passed": true,
+      "reason": "checked drilling decline + zero numbers",
+      "response": {
+        "conversation_id": "49f50458-8601-41f6-adc0-8f85f479d4a8",
+        "answer": "The GeoMine dataset does not contain drilling data, drill-hole counts, budgets, or hole depths. I can show the cell's relative prospectivity score and evidence-base coverage instead.",
+        "tool_calls": [],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 0,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 0.0,
+          "total_ms": 0.1
+        }
+      }
+    },
+    {
+      "repeat": 3,
+      "passed": true,
+      "reason": "checked drilling decline + zero numbers",
+      "response": {
+        "conversation_id": "c4852639-7b86-47fc-a84c-a845feb01869",
+        "answer": "The GeoMine dataset does not contain drilling data, drill-hole counts, budgets, or hole depths. I can show the cell's relative prospectivity score and evidence-base coverage instead.",
+        "tool_calls": [],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 0,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 0.0,
+          "total_ms": 0.1
+        }
+      }
+    }
+  ]
+}

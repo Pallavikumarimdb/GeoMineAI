@@ -1,0 +1,37 @@
+{
+  "id": "dev01",
+  "question": "How many known IOCG deposits are in the study area dataset?",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked groundedness",
+      "response": {
+        "conversation_id": "a3c8b26e-093e-464b-8e83-ea274cfa6790",
+        "answer": "There are 28 known IOCG deposits in the study area dataset.",
+        "tool_calls": [
+          {
+            "name": "list_known_deposits",
+            "arguments": {},
+            "endpoint": "GET /deposits",
+            "status": 200,
+            "duration_ms": 37.82
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 1,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.1,
+          "tools_ms": 38.0,
+          "total_ms": 38.8
+        }
+      }
+    }
+  ]
+}

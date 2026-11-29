@@ -1,0 +1,40 @@
+{
+  "id": "dev10",
+  "question": "Look up (lat 140.5, lon -20.7).",
+  "runs": [
+    {
+      "repeat": 1,
+      "passed": true,
+      "reason": "checked groundedness",
+      "response": {
+        "conversation_id": "5dca44ae-b06b-4dff-b75f-733289eb884b",
+        "answer": "API returned out_of_bounds: Coordinates (lat=140.5, lon=-20.7) are outside the study area. Coordinates look swapped; try lat=-20.7, lon=140.5.",
+        "tool_calls": [
+          {
+            "name": "explain_location",
+            "arguments": {
+              "lat": 140.5,
+              "lon": -20.7
+            },
+            "endpoint": "GET /explain",
+            "status": 422,
+            "duration_ms": 2.08
+          }
+        ],
+        "groundedness": {
+          "checked": true,
+          "passed": true,
+          "n_numbers": 4,
+          "ungrounded_numbers": [],
+          "notes": "All figures verified against tool outputs."
+        },
+        "model": "mock-eval",
+        "timings": {
+          "llm_ms": 0.0,
+          "tools_ms": 2.1,
+          "total_ms": 2.3
+        }
+      }
+    }
+  ]
+}
