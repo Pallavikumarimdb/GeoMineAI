@@ -5,6 +5,7 @@ import {
   type AskResponse,
   type AskStreamEvent,
 } from "../api/client";
+import { idbDelete, idbGet, idbSet } from "../utils/storage";
 
 interface AnalystPanelProps {
   selectedPoint?: { lat: number; lon: number } | null;
@@ -45,8 +46,35 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
   const [showAllPrompts, setShowAllPrompts] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void idbGet<{ conversationId: string | null; turns: ChatTurn[] }>("analyst_chat").then(
+      (saved) => {
+        if (!active) return;
+        if (saved) {
+          setConversationId(saved.conversationId ?? null);
+          setTurns(Array.isArray(saved.turns) ? saved.turns : []);
+        }
+        setHydrated(true);
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (turns.length === 0 && !conversationId) {
+      void idbDelete("analyst_chat");
+    } else {
+      void idbSet("analyst_chat", { conversationId, turns });
+    }
+  }, [hydrated, conversationId, turns]);
 
   useEffect(() => {
     threadEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
@@ -134,6 +162,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
     setTurns([]);
     setErrorBanner(null);
     setLastFailedQuestion(null);
+    void idbDelete("analyst_chat");
   };
 
   const renderInline = (line: string): React.ReactNode[] => {

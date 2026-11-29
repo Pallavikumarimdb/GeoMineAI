@@ -12,6 +12,7 @@ import {
   useMapEvents,
 } from "react-leaflet";
 import type { LayerItem } from "../api/client";
+import { idbGet, idbSet } from "../utils/storage";
 
 type BasemapMode = "satellite" | "terrain" | "dark";
 
@@ -138,6 +139,26 @@ export const MapView: React.FC<MapViewProps> = ({
   onMapClick,
 }) => {
   const [basemap, setBasemap] = useState<BasemapMode>("satellite");
+  const [basemapHydrated, setBasemapHydrated] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void idbGet<BasemapMode>("map_basemap").then((saved) => {
+      if (!active) return;
+      if (saved === "satellite" || saved === "terrain" || saved === "dark") {
+        setBasemap(saved);
+      }
+      setBasemapHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!basemapHydrated) return;
+    void idbSet("map_basemap", basemap);
+  }, [basemap, basemapHydrated]);
 
   const bounds: L.LatLngBoundsExpression | null = activeLayer
     ? [

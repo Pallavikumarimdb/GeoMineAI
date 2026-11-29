@@ -19,6 +19,7 @@ import { Legend } from "./components/Legend";
 import { MapView } from "./components/MapView";
 import { TargetsPanel } from "./components/TargetsPanel";
 import { ValidationPanel } from "./components/ValidationPanel";
+import { idbGet, idbSet } from "./utils/storage";
 
 type RightTab = "explain" | "targets" | "ask";
 type MobileTab = "map" | "explain" | "targets" | "validation" | "ask";
@@ -64,7 +65,86 @@ export const App: React.FC = () => {
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
   const [leftWidth, setLeftWidth] = useState(310);
   const [rightWidth, setRightWidth] = useState(420);
+  const [workspaceHydrated, setWorkspaceHydrated] = useState(false);
   const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  interface SavedWorkspaceState {
+    theme?: "dark" | "light";
+    activeLayerName?: string;
+    opacity?: number;
+    showDeposits?: boolean;
+    model?: "baseline" | "logreg";
+    selectedCoord?: { lat: number; lon: number } | null;
+    explainData?: ExplainResponse | null;
+    targetsN?: number;
+    targetsMinKm?: number;
+    rightTab?: RightTab;
+    leftWidth?: number;
+    rightWidth?: number;
+  }
+
+  useEffect(() => {
+    let active = true;
+    void idbGet<SavedWorkspaceState>("workspace_state").then((saved) => {
+      if (!active) return;
+      if (saved) {
+        if (saved.theme === "dark" || saved.theme === "light") setTheme(saved.theme);
+        if (typeof saved.activeLayerName === "string") setActiveLayerName(saved.activeLayerName);
+        if (typeof saved.opacity === "number") setOpacity(saved.opacity);
+        if (typeof saved.showDeposits === "boolean") setShowDeposits(saved.showDeposits);
+        if (saved.model === "baseline" || saved.model === "logreg") setModel(saved.model);
+        if (saved.selectedCoord !== undefined) setSelectedCoord(saved.selectedCoord);
+        if (saved.explainData !== undefined) setExplainData(saved.explainData);
+        if (typeof saved.targetsN === "number") setTargetsN(saved.targetsN);
+        if (typeof saved.targetsMinKm === "number") setTargetsMinKm(saved.targetsMinKm);
+        if (
+          saved.rightTab === "explain" ||
+          saved.rightTab === "targets" ||
+          saved.rightTab === "ask"
+        ) {
+          setRightTab(saved.rightTab);
+        }
+        if (typeof saved.leftWidth === "number") setLeftWidth(saved.leftWidth);
+        if (typeof saved.rightWidth === "number") setRightWidth(saved.rightWidth);
+      }
+      setWorkspaceHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!workspaceHydrated) return;
+    void idbSet<SavedWorkspaceState>("workspace_state", {
+      theme,
+      activeLayerName,
+      opacity,
+      showDeposits,
+      model,
+      selectedCoord,
+      explainData,
+      targetsN,
+      targetsMinKm,
+      rightTab,
+      leftWidth,
+      rightWidth,
+    });
+  }, [
+    workspaceHydrated,
+    theme,
+    activeLayerName,
+    opacity,
+    showDeposits,
+    model,
+    selectedCoord,
+    explainData,
+    targetsN,
+    targetsMinKm,
+    rightTab,
+    leftWidth,
+    rightWidth,
+  ]);
 
   useEffect(() => {
     return () => {
