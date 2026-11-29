@@ -46,16 +46,23 @@ jobs:
     needs: [lint-and-test, web-lint-test-build]
     steps:
       - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Generate synthetic artifacts for CI E2E
+        run: |
+          uv sync --all-packages --all-extras
+          uv run python scripts/make_ci_artifacts.py --out ci_artifacts
+          docker volume create --label com.docker.compose.project=geomineai --label com.docker.compose.volume=geomine_artifacts geomineai_geomine_artifacts
+          docker run --rm -v "${{ github.workspace }}/ci_artifacts:/src:ro" -v geomineai_geomine_artifacts:/dst alpine sh -c "cp -r /src/. /dst/"
       - name: Install web dependencies & Playwright Chromium
         working-directory: apps/web
         run: |
           npm ci
           npx playwright install --with-deps chromium
       - name: Start GeoMine container
-        run: docker compose up -d --build
+        run: docker compose -p geomineai up -d --build
       - name: Wait for API health
         run: |
           for i in $(seq 1 30); do
@@ -68,4 +75,4 @@ jobs:
         run: npm run test:e2e
       - name: Stop GeoMine container
         if: always()
-        run: docker compose down
+        run: docker compose -p geomineai down -v
