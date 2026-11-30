@@ -24,5 +24,22 @@ apps/web/test-results/
 apps/web/playwright-report/
 *.log
 
-docs/
+docs/*
+!docs/analyst.md
+!docs/api.md
+!docs/artifacts.md
+!docs/decisions.md
+!docs/features.md
+!docs/inventory.md
+!docs/labels.md
+!docs/openapi.json
+!docs/report_numbers.md
+!docs/validation.md
+!docs/figures/
+docs/figures/*
+!docs/figures/success_rate_curves.png
+!docs/screenshots/
+docs/screenshots/*
+!docs/screenshots/desktop_map.png
+!docs/screenshots/explain_panel.png
 

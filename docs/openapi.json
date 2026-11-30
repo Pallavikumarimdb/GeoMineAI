@@ -1,0 +1,1930 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GeoMine API",
+    "description": "Mineral prospectivity REST API for Tennant Creek - Mount Isa IOCG.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Health",
+        "description": "Return API liveness, artifact readiness, loaded model versions, and uptime.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meta": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Meta",
+        "description": "Return grid geometry, data sources, licence, models, counts, validation, and limitations.",
+        "operationId": "meta_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cell": {
+      "get": {
+        "tags": [
+          "prospectivity"
+        ],
+        "summary": "Cell",
+        "description": "Look up prospectivity score and 4 component scores for a single lat/lon cell.\n\nNever returns Geoscience Australia (GA) comparison values.",
+        "operationId": "cell_cell_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "description": "Latitude in WGS84 / GDA94 (negative in Australia)",
+              "title": "Lat"
+            },
+            "description": "Latitude in WGS84 / GDA94 (negative in Australia)"
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "description": "Longitude in WGS84 / GDA94",
+              "title": "Lon"
+            },
+            "description": "Longitude in WGS84 / GDA94"
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)",
+              "default": "baseline",
+              "title": "Model"
+            },
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CellResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/explain": {
+      "get": {
+        "tags": [
+          "prospectivity"
+        ],
+        "summary": "Explain",
+        "description": "Return full per-cell explanation: contributions, lifts, coverage, and GA comparison.",
+        "operationId": "explain_explain_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "description": "Latitude in WGS84 / GDA94 (negative in Australia)",
+              "title": "Lat"
+            },
+            "description": "Latitude in WGS84 / GDA94 (negative in Australia)"
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "description": "Longitude in WGS84 / GDA94",
+              "title": "Lon"
+            },
+            "description": "Longitude in WGS84 / GDA94"
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)",
+              "default": "baseline",
+              "title": "Model"
+            },
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplainResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/targets": {
+      "get": {
+        "tags": [
+          "prospectivity"
+        ],
+        "summary": "Targets",
+        "description": "Return top non-overlapping exploration target cells matching spatial filters.",
+        "operationId": "targets_targets_get",
+        "parameters": [
+          {
+            "name": "n",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Maximum targets to return (1-50)",
+              "default": 10,
+              "title": "N"
+            },
+            "description": "Maximum targets to return (1-50)"
+          },
+          {
+            "name": "min_km_from_known",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 200.0,
+              "minimum": 0.0,
+              "description": "Minimum distance from known IOCG deposits (km)",
+              "default": 10.0,
+              "title": "Min Km From Known"
+            },
+            "description": "Minimum distance from known IOCG deposits (km)"
+          },
+          {
+            "name": "min_spacing_km",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 200.0,
+              "minimum": 0.0,
+              "description": "Minimum spacing between returned targets (km)",
+              "default": 20.0,
+              "title": "Min Spacing Km"
+            },
+            "description": "Minimum spacing between returned targets (km)"
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional WGS84 bbox: minlon,minlat,maxlon,maxlat",
+              "title": "Bbox"
+            },
+            "description": "Optional WGS84 bbox: minlon,minlat,maxlon,maxlat"
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)",
+              "default": "baseline",
+              "title": "Model"
+            },
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
+          },
+          {
+            "name": "min_confidence",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Minimum confidence: any | medium | high",
+              "default": "any",
+              "title": "Min Confidence"
+            },
+            "description": "Minimum confidence: any | medium | high"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/compare": {
+      "post": {
+        "tags": [
+          "prospectivity"
+        ],
+        "summary": "Compare",
+        "description": "Compare prospectivity statistics between two geographic regions (bbox or circle).",
+        "operationId": "compare_compare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/places": {
+      "get": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Places",
+        "description": "Return reference town centres in the study area.",
+        "operationId": "places_places_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/deposits": {
+      "get": {
+        "tags": [
+          "reference"
+        ],
+        "summary": "Deposits",
+        "description": "Return known IOCG deposits as a GeoJSON FeatureCollection.",
+        "operationId": "deposits_deposits_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Deposits Deposits Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/layers": {
+      "get": {
+        "tags": [
+          "layers"
+        ],
+        "summary": "List Layers",
+        "description": "List available EPSG:4326 PNG map overlays and their bounds/legend metadata.",
+        "operationId": "list_layers_layers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayersResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/layers/footprint.geojson": {
+      "get": {
+        "tags": [
+          "layers"
+        ],
+        "summary": "Footprint Geojson",
+        "description": "Return the study-area footprint boundary as GeoJSON.",
+        "operationId": "footprint_geojson_layers_footprint_geojson_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Footprint Geojson Layers Footprint Geojson Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/layers/{name}.png": {
+      "get": {
+        "tags": [
+          "layers"
+        ],
+        "summary": "Layer Png",
+        "description": "Serve a rendered EPSG:4326 PNG overlay with ETag from config_hash.",
+        "operationId": "layer_png_layers__name__png_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ask": {
+      "post": {
+        "tags": [
+          "analyst"
+        ],
+        "summary": "Ask",
+        "description": "Answer an exploration question using tool calls grounded in GeoMine API responses.",
+        "operationId": "ask_ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AskContext": {
+        "properties": {
+          "selected_point": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectedPointContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "selected_model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "baseline",
+                  "logreg"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Model"
+          }
+        },
+        "type": "object",
+        "title": "AskContext"
+      },
+      "AskRequest": {
+        "properties": {
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "AskRequest"
+      },
+      "AskResponse": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "title": "Conversation Id"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/ToolCallSummary"
+            },
+            "type": "array",
+            "title": "Tool Calls"
+          },
+          "groundedness": {
+            "$ref": "#/components/schemas/GroundednessReport"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
+          },
+          "timings": {
+            "$ref": "#/components/schemas/TimingsReport"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "answer",
+          "tool_calls",
+          "groundedness",
+          "model",
+          "timings"
+        ],
+        "title": "AskResponse"
+      },
+      "CellResponse": {
+        "properties": {
+          "cell_id": {
+            "type": "string",
+            "title": "Cell Id"
+          },
+          "query_lat": {
+            "type": "number",
+            "title": "Query Lat"
+          },
+          "query_lon": {
+            "type": "number",
+            "title": "Query Lon"
+          },
+          "cell_lat": {
+            "type": "number",
+            "title": "Cell Lat"
+          },
+          "cell_lon": {
+            "type": "number",
+            "title": "Cell Lon"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "percentile": {
+            "type": "number",
+            "title": "Percentile"
+          },
+          "components": {
+            "$ref": "#/components/schemas/ComponentScores"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence",
+            "description": "data-coverage level (which evidence bases support the cell), NOT statistical confidence or accuracy"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "model_role": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "comparator"
+            ],
+            "title": "Model Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cell_id",
+          "query_lat",
+          "query_lon",
+          "cell_lat",
+          "cell_lon",
+          "score",
+          "percentile",
+          "components",
+          "confidence",
+          "model",
+          "model_version",
+          "model_role"
+        ],
+        "title": "CellResponse",
+        "description": "Prospectivity score and component breakdown for a single grid cell.\n\nNever includes Geoscience Australia (GA) comparison values.",
+        "example": {
+          "cell_id": "c_375_400",
+          "cell_lat": -20.7064,
+          "cell_lon": 140.4952,
+          "components": {
+            "deposition": 0.35,
+            "energy": 0.65,
+            "pathway": 0.5,
+            "source": 0.42
+          },
+          "confidence": "high",
+          "model": "baseline",
+          "model_role": "primary",
+          "model_version": "1.0.0",
+          "percentile": 95.4,
+          "query_lat": -20.7,
+          "query_lon": 140.5,
+          "score": 48.2
+        }
+      },
+      "CompareRequest": {
+        "properties": {
+          "region_a": {
+            "$ref": "#/components/schemas/RegionSpec"
+          },
+          "region_b": {
+            "$ref": "#/components/schemas/RegionSpec"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "baseline",
+              "logreg"
+            ],
+            "title": "Model",
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)",
+            "default": "baseline"
+          }
+        },
+        "type": "object",
+        "required": [
+          "region_a",
+          "region_b"
+        ],
+        "title": "CompareRequest",
+        "description": "Request body for comparing two geographic regions."
+      },
+      "CompareResponse": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
+          },
+          "region_a": {
+            "$ref": "#/components/schemas/RegionSummary"
+          },
+          "region_b": {
+            "$ref": "#/components/schemas/RegionSummary"
+          },
+          "difference": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Difference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "region_a",
+          "region_b",
+          "difference"
+        ],
+        "title": "CompareResponse",
+        "description": "Side-by-side comparison of two regions plus numeric differences (A - B)."
+      },
+      "ComponentScores": {
+        "properties": {
+          "source": {
+            "type": "number",
+            "title": "Source"
+          },
+          "energy": {
+            "type": "number",
+            "title": "Energy"
+          },
+          "pathway": {
+            "type": "number",
+            "title": "Pathway"
+          },
+          "deposition": {
+            "type": "number",
+            "title": "Deposition"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "energy",
+          "pathway",
+          "deposition"
+        ],
+        "title": "ComponentScores",
+        "description": "Four mineral-system component scores in [0, 1] (rounded to 2 dp)."
+      },
+      "ContributionsBlock": {
+        "properties": {
+          "component_log_terms": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component Log Terms"
+          },
+          "intercept": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intercept"
+          },
+          "families": {
+            "items": {
+              "$ref": "#/components/schemas/FamilyContribution"
+            },
+            "type": "array",
+            "title": "Families"
+          }
+        },
+        "type": "object",
+        "required": [
+          "families"
+        ],
+        "title": "ContributionsBlock",
+        "description": "Component-level log terms (if baseline) and per-family contributions."
+      },
+      "CoverageBlock": {
+        "properties": {
+          "evidence_bases_present": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Bases Present"
+          },
+          "evidence_bases_silent": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Bases Silent"
+          },
+          "missing_layers": {
+            "type": "integer",
+            "title": "Missing Layers"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence",
+            "description": "data-coverage level (which evidence bases support the cell), NOT statistical confidence or accuracy"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evidence_bases_present",
+          "evidence_bases_silent",
+          "missing_layers",
+          "confidence",
+          "notes"
+        ],
+        "title": "CoverageBlock",
+        "description": "Evidence-base coverage and data-completeness flags for a cell."
+      },
+      "DriverItem": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "component": {
+            "type": "string",
+            "title": "Component"
+          },
+          "lift": {
+            "type": "number",
+            "title": "Lift"
+          },
+          "contribution": {
+            "type": "number",
+            "title": "Contribution"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "family",
+          "component",
+          "lift",
+          "contribution"
+        ],
+        "title": "DriverItem",
+        "description": "A single feature-family driver or limiting factor measured by lift vs regional median."
+      },
+      "ExplainResponse": {
+        "properties": {
+          "cell_id": {
+            "type": "string",
+            "title": "Cell Id"
+          },
+          "query_lat": {
+            "type": "number",
+            "title": "Query Lat"
+          },
+          "query_lon": {
+            "type": "number",
+            "title": "Query Lon"
+          },
+          "cell_lat": {
+            "type": "number",
+            "title": "Cell Lat"
+          },
+          "cell_lon": {
+            "type": "number",
+            "title": "Cell Lon"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "percentile": {
+            "type": "number",
+            "title": "Percentile"
+          },
+          "components": {
+            "$ref": "#/components/schemas/ComponentScores"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence",
+            "description": "data-coverage level (which evidence bases support the cell), NOT statistical confidence or accuracy"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "Model id: 'baseline' (primary) or 'logreg' (an uncalibrated model index trained on positive-unlabelled data, NOT a probability)"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "model_role": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "comparator"
+            ],
+            "title": "Model Role"
+          },
+          "contributions": {
+            "$ref": "#/components/schemas/ContributionsBlock"
+          },
+          "top_contributor": {
+            "$ref": "#/components/schemas/TopContributor"
+          },
+          "top_drivers": {
+            "items": {
+              "$ref": "#/components/schemas/DriverItem"
+            },
+            "type": "array",
+            "title": "Top Drivers"
+          },
+          "limiting_factors": {
+            "items": {
+              "$ref": "#/components/schemas/DriverItem"
+            },
+            "type": "array",
+            "title": "Limiting Factors"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/CoverageBlock"
+          },
+          "nearest_known_deposit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NearestDeposit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "caveats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Caveats"
+          },
+          "comparison": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/GAComparisonItem"
+            },
+            "type": "object",
+            "title": "Comparison"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cell_id",
+          "query_lat",
+          "query_lon",
+          "cell_lat",
+          "cell_lon",
+          "score",
+          "percentile",
+          "components",
+          "confidence",
+          "model",
+          "model_version",
+          "model_role",
+          "contributions",
+          "top_contributor",
+          "top_drivers",
+          "limiting_factors",
+          "coverage",
+          "nearest_known_deposit",
+          "caveats",
+          "comparison"
+        ],
+        "title": "ExplainResponse",
+        "description": "Full per-cell explanation: score, contributions, lifts, coverage, and GA comparison.",
+        "example": {
+          "cell_id": "c_375_400",
+          "cell_lat": -20.7064,
+          "cell_lon": 140.4952,
+          "components": {
+            "deposition": 0.35,
+            "energy": 0.65,
+            "pathway": 0.5,
+            "source": 0.42
+          },
+          "confidence": "high",
+          "model": "baseline",
+          "model_role": "primary",
+          "model_version": "1.0.0",
+          "percentile": 95.4,
+          "query_lat": -20.7,
+          "query_lon": 140.5,
+          "score": 48.2
+        }
+      },
+      "FamilyContribution": {
+        "properties": {
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "component": {
+            "type": "string",
+            "title": "Component"
+          },
+          "contribution": {
+            "type": "number",
+            "title": "Contribution"
+          },
+          "lift": {
+            "type": "number",
+            "title": "Lift"
+          }
+        },
+        "type": "object",
+        "required": [
+          "family",
+          "label",
+          "component",
+          "contribution",
+          "lift"
+        ],
+        "title": "FamilyContribution",
+        "description": "Family-level contribution (allocated log term for baseline; logit term for LR)."
+      },
+      "GAComparisonItem": {
+        "properties": {
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "percentile": {
+            "type": "number",
+            "title": "Percentile"
+          },
+          "percentile_diff": {
+            "type": "number",
+            "title": "Percentile Diff"
+          },
+          "largest_component_gap": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Largest Component Gap"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "percentile",
+          "percentile_diff",
+          "largest_component_gap"
+        ],
+        "title": "GAComparisonItem",
+        "description": "Post-hoc comparison against one Geoscience Australia prospectivity map."
+      },
+      "GroundednessReport": {
+        "properties": {
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "n_numbers": {
+            "type": "integer",
+            "title": "N Numbers",
+            "default": 0
+          },
+          "ungrounded_numbers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ungrounded Numbers"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked",
+          "passed",
+          "ungrounded_numbers"
+        ],
+        "title": "GroundednessReport"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "examples": [
+              "ok"
+            ]
+          },
+          "artifacts_loaded": {
+            "type": "boolean",
+            "title": "Artifacts Loaded"
+          },
+          "model_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Model Versions"
+          },
+          "uptime_s": {
+            "type": "number",
+            "title": "Uptime S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "artifacts_loaded",
+          "model_versions",
+          "uptime_s"
+        ],
+        "title": "HealthResponse",
+        "description": "Service liveness and artifact readiness status."
+      },
+      "LayerItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "crs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crs"
+          },
+          "bounds": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Bounds"
+          },
+          "bounds_3857": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bounds 3857"
+          },
+          "legend": {
+            "type": "string",
+            "title": "Legend"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "description",
+          "bounds",
+          "legend",
+          "width",
+          "height"
+        ],
+        "title": "LayerItem"
+      },
+      "LayersResponse": {
+        "properties": {
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerItem"
+            },
+            "type": "array",
+            "title": "Layers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "layers"
+        ],
+        "title": "LayersResponse"
+      },
+      "MetaResponse": {
+        "properties": {
+          "grid": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Grid"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "licence": {
+            "type": "string",
+            "title": "Licence"
+          },
+          "models": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "validation": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Validation"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          },
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "config_hash": {
+            "type": "string",
+            "title": "Config Hash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grid",
+          "sources",
+          "licence",
+          "models",
+          "counts",
+          "validation",
+          "limitations",
+          "generated_at",
+          "config_hash"
+        ],
+        "title": "MetaResponse",
+        "description": "Metadata, grid geometry, model registry, validation summaries, and limitations."
+      },
+      "NearestDeposit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "distance_km",
+          "type"
+        ],
+        "title": "NearestDeposit",
+        "description": "Nearest known IOCG deposit (for display/context only; never a model input)."
+      },
+      "PlaceItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "lat",
+          "lon",
+          "note"
+        ],
+        "title": "PlaceItem"
+      },
+      "PlacesResponse": {
+        "properties": {
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceItem"
+            },
+            "type": "array",
+            "title": "Places"
+          }
+        },
+        "type": "object",
+        "required": [
+          "places"
+        ],
+        "title": "PlacesResponse"
+      },
+      "RegionSpec": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "bbox": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array",
+                "maxItems": 4,
+                "minItems": 4
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bbox"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "radius_km": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 500.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius Km"
+          }
+        },
+        "type": "object",
+        "title": "RegionSpec",
+        "description": "Region defined either by a WGS84 bbox [minlon, minlat, maxlon, maxlat] or circle."
+      },
+      "RegionSummary": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition"
+          },
+          "n_cells": {
+            "type": "integer",
+            "title": "N Cells"
+          },
+          "area_km2": {
+            "type": "number",
+            "title": "Area Km2"
+          },
+          "score_mean": {
+            "type": "number",
+            "title": "Score Mean"
+          },
+          "score_median": {
+            "type": "number",
+            "title": "Score Median"
+          },
+          "score_p90": {
+            "type": "number",
+            "title": "Score P90"
+          },
+          "score_max": {
+            "type": "number",
+            "title": "Score Max"
+          },
+          "share_in_top_10pct_of_study_area": {
+            "type": "number",
+            "title": "Share In Top 10Pct Of Study Area"
+          },
+          "mean_components": {
+            "$ref": "#/components/schemas/ComponentScores"
+          },
+          "n_known_deposits": {
+            "type": "integer",
+            "title": "N Known Deposits"
+          },
+          "confidence_shares": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Confidence Shares"
+          },
+          "common_top_drivers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Common Top Drivers"
+          },
+          "top_targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetItem"
+            },
+            "type": "array",
+            "title": "Top Targets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "n_cells",
+          "area_km2",
+          "score_mean",
+          "score_median",
+          "score_p90",
+          "score_max",
+          "share_in_top_10pct_of_study_area",
+          "mean_components",
+          "n_known_deposits",
+          "confidence_shares",
+          "common_top_drivers",
+          "top_targets"
+        ],
+        "title": "RegionSummary",
+        "description": "Aggregated prospectivity statistics for one geographic region."
+      },
+      "SelectedPointContext": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "SelectedPointContext"
+      },
+      "TargetItem": {
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "cell_id": {
+            "type": "string",
+            "title": "Cell Id"
+          },
+          "district": {
+            "type": "string",
+            "enum": [
+              "Tennant Creek",
+              "Cloncurry-Mount Isa"
+            ],
+            "title": "District"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "percentile": {
+            "type": "number",
+            "title": "Percentile"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Confidence",
+            "description": "data-coverage level (which evidence bases support the cell), NOT statistical confidence or accuracy"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "nearest_known_deposit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NearestDeposit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_drivers": {
+            "items": {
+              "$ref": "#/components/schemas/DriverItem"
+            },
+            "type": "array",
+            "title": "Top Drivers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rank",
+          "cell_id",
+          "district",
+          "lat",
+          "lon",
+          "score",
+          "percentile",
+          "confidence",
+          "reason",
+          "nearest_known_deposit",
+          "top_drivers"
+        ],
+        "title": "TargetItem",
+        "description": "A ranked exploration target cell selected with spatial non-maximum suppression."
+      },
+      "TargetsResponse": {
+        "properties": {
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          },
+          "n_returned": {
+            "type": "integer",
+            "title": "N Returned"
+          },
+          "districts_represented": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Districts Represented"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetItem"
+            },
+            "type": "array",
+            "title": "Targets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "params",
+          "n_returned",
+          "districts_represented",
+          "targets"
+        ],
+        "title": "TargetsResponse",
+        "description": "Ranked list of non-overlapping target cells matching spatial filters."
+      },
+      "TimingsReport": {
+        "properties": {
+          "llm_ms": {
+            "type": "number",
+            "title": "Llm Ms"
+          },
+          "tools_ms": {
+            "type": "number",
+            "title": "Tools Ms"
+          },
+          "total_ms": {
+            "type": "number",
+            "title": "Total Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "llm_ms",
+          "tools_ms",
+          "total_ms"
+        ],
+        "title": "TimingsReport"
+      },
+      "ToolCallSummary": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments"
+          },
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "duration_ms": {
+            "type": "number",
+            "title": "Duration Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "arguments",
+          "endpoint",
+          "status",
+          "duration_ms"
+        ],
+        "title": "ToolCallSummary"
+      },
+      "TopContributor": {
+        "properties": {
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "layer_title": {
+            "type": "string",
+            "title": "Layer Title"
+          },
+          "component": {
+            "type": "string",
+            "title": "Component"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "family",
+          "layer_title",
+          "component",
+          "text"
+        ],
+        "title": "TopContributor",
+        "description": "The single feature family with the largest positive (or least negative) lift."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
