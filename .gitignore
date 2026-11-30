@@ -24,4 +24,5 @@ apps/web/test-results/
 apps/web/playwright-report/
 *.log
 
+docs/
 
