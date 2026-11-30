@@ -38,28 +38,70 @@ export const LayerPanel: React.FC<LayerPanelProps> = ({
     ) : (
       <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
         <legend className="sr-only">Active prospectivity overlay</legend>
-        <div className="radio-list" role="radiogroup" aria-label="Score overlay">
-          {layers.map((lyr) => {
-            const isSelected = activeLayer === lyr.name;
-            return (
-              <label key={lyr.name} className={`radio-item ${isSelected ? "active" : ""}`}>
-                <input
-                  type="radio"
-                  name="overlay-layer"
-                  value={lyr.name}
-                  checked={isSelected}
-                  onChange={() => onSelectLayer(lyr.name)}
-                />
-                <span>{lyr.title}</span>
-              </label>
-            );
-          })}
+        <div role="radiogroup" aria-label="Score overlay">
+          {(
+            [
+              {
+                label: "Prospectivity",
+                items: layers.filter((l) => l.name === "baseline" || l.name === "logreg"),
+              },
+              {
+                label: "Components",
+                items: layers.filter(
+                  (l) =>
+                    l.name.startsWith("comp_") ||
+                    l.title.toLowerCase().startsWith("component")
+                ),
+              },
+              {
+                label: "Reference",
+                items: layers.filter(
+                  (l) =>
+                    l.name !== "baseline" &&
+                    l.name !== "logreg" &&
+                    !l.name.startsWith("comp_") &&
+                    !l.title.toLowerCase().startsWith("component")
+                ),
+              },
+            ] as const
+          )
+            .filter((g) => g.items.length > 0)
+            .map((group) => (
+              <div className="layer-group" key={group.label}>
+                <div className="layer-group-label">{group.label}</div>
+                <div className="radio-list">
+                  {group.items.map((lyr) => {
+                    const isSelected = activeLayer === lyr.name;
+                    return (
+                      <label
+                        key={lyr.name}
+                        className={`radio-item ${isSelected ? "active" : ""}`}
+                      >
+                        <input
+                          type="radio"
+                          name="overlay-layer"
+                          value={lyr.name}
+                          checked={isSelected}
+                          onChange={() => onSelectLayer(lyr.name)}
+                        />
+                        <span>{lyr.title}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
         </div>
       </fieldset>
     )}
 
-    <div className="field-row" style={{ marginTop: "0.7rem" }}>
-      <label htmlFor="overlay-opacity">Overlay opacity ({Math.round(opacity * 100)}%)</label>
+    <div className="panel-divider" />
+
+    <div className="field-row">
+      <div className="field-label-row">
+        <label htmlFor="overlay-opacity">Overlay opacity</label>
+        <span className="value-tag">{Math.round(opacity * 100)}%</span>
+      </div>
       <input
         id="overlay-opacity"
         type="range"
@@ -71,13 +113,16 @@ export const LayerPanel: React.FC<LayerPanelProps> = ({
       />
     </div>
 
-    <label className="radio-item" style={{ marginTop: "0.35rem" }}>
+    <label className="radio-item" style={{ marginTop: "0.3rem" }}>
       <input
         type="checkbox"
         checked={showDeposits}
         onChange={(e) => onToggleDeposits(e.target.checked)}
       />
-      <span>Show 28 known IOCG deposits</span>
+      <span>Show known IOCG deposits</span>
+      <span className="value-tag" style={{ marginLeft: "auto" }}>
+        28
+      </span>
     </label>
   </section>
 );

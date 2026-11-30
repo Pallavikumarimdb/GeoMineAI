@@ -38,11 +38,6 @@ export const CoordinateForm: React.FC<CoordinateFormProps> = ({
     onInspect(place.lat, place.lon);
   };
 
-  const handlePlaceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const place = places.find((p) => p.name === e.target.value);
-    if (place) selectPlace(place);
-  };
-
   return (
     <section className="panel-card" aria-label="Coordinate lookup">
       <div className="section-head">
@@ -51,7 +46,7 @@ export const CoordinateForm: React.FC<CoordinateFormProps> = ({
         </div>
         <div>
           <h2>Jump to Location</h2>
-          <span className="section-sub">Study districts &amp; coordinates</span>
+          <span className="section-sub">Quick-start districts or enter coordinates</span>
         </div>
       </div>
 
@@ -63,11 +58,12 @@ export const CoordinateForm: React.FC<CoordinateFormProps> = ({
               type="button"
               className="location-card"
               onClick={() => selectPlace(p)}
+              title={`${p.name} — ${p.note}`}
             >
-              <div>
-                <div className="location-card-name">{p.name}</div>
-                <div className="section-sub">{p.note}</div>
-              </div>
+              <span className="location-main">
+                <span className="location-card-name">{p.name}</span>
+                <span className="location-note">{p.note}</span>
+              </span>
               <span className="location-card-coords">
                 {p.lat.toFixed(2)}, {p.lon.toFixed(2)}
               </span>
@@ -76,55 +72,59 @@ export const CoordinateForm: React.FC<CoordinateFormProps> = ({
         </div>
       )}
 
-      <div className="field-row">
-        <label htmlFor="place-select">Reference town</label>
-        <select id="place-select" defaultValue="" onChange={handlePlaceChange}>
-          <option value="" disabled>
-            Select a town...
-          </option>
-          {places.map((p) => (
-            <option key={p.name} value={p.name}>
-              {p.name} ({p.note})
-            </option>
-          ))}
-        </select>
-      </div>
-
       <form onSubmit={handleSubmit} noValidate>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
           <div className="field-row">
-            <label htmlFor="coord-lat">Latitude (WGS84)</label>
+            <label htmlFor="coord-lat">Latitude</label>
             <input
               id="coord-lat"
               type="text"
               inputMode="decimal"
+              placeholder="-20.70"
               value={latStr}
               onChange={(e) => setLatStr(e.target.value)}
             />
           </div>
           <div className="field-row">
-            <label htmlFor="coord-lon">Longitude (WGS84)</label>
+            <label htmlFor="coord-lon">Longitude</label>
             <input
               id="coord-lon"
               type="text"
               inputMode="decimal"
+              placeholder="140.50"
               value={lonStr}
               onChange={(e) => setLonStr(e.target.value)}
             />
           </div>
         </div>
-        <button type="submit" className="btn btn-primary" style={{ width: "100%", marginTop: "0.1rem" }}>
-          🔍 Inspect Cell
+        <button
+          type="submit"
+          className="btn btn-primary"
+          style={{ width: "100%", marginTop: "0.15rem" }}
+        >
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          Inspect cell
         </button>
       </form>
 
       {localError && (
-        <div style={{ marginTop: "0.45rem" }}>
+        <div style={{ marginTop: "0.5rem" }}>
           <ErrorState message={localError} />
         </div>
       )}
       {!localError && errorMessage && (
-        <div style={{ marginTop: "0.45rem" }}>
+        <div style={{ marginTop: "0.5rem" }}>
           <ErrorState message={errorMessage} hint={errorHint} />
         </div>
       )}

@@ -58,31 +58,37 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
         </div>
       </div>
 
-      <form onSubmit={handleApply} style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.45rem" }}>
-        <div className="field-row">
-          <label htmlFor="targets-n">Count (1–20)</label>
-          <input
-            id="targets-n"
-            type="number"
-            min={1}
-            max={20}
-            value={nInput}
-            onChange={(e) => setNInput(Number(e.target.value))}
-          />
+      <form onSubmit={handleApply}>
+        <div className="filters-row">
+          <div className="field-row">
+            <label htmlFor="targets-n">Count (1–20)</label>
+            <input
+              id="targets-n"
+              type="number"
+              min={1}
+              max={20}
+              value={nInput}
+              onChange={(e) => setNInput(Number(e.target.value))}
+            />
+          </div>
+          <div className="field-row">
+            <label htmlFor="targets-min-km">Min km from known</label>
+            <input
+              id="targets-min-km"
+              type="number"
+              min={0}
+              max={200}
+              value={kmInput}
+              onChange={(e) => setKmInput(Number(e.target.value))}
+            />
+          </div>
         </div>
-        <div className="field-row">
-          <label htmlFor="targets-min-km">Min km from known</label>
-          <input
-            id="targets-min-km"
-            type="number"
-            min={0}
-            max={200}
-            value={kmInput}
-            onChange={(e) => setKmInput(Number(e.target.value))}
-          />
-        </div>
-        <button type="submit" className="btn btn-amber" style={{ gridColumn: "1 / -1", marginBottom: "0.6rem" }}>
-          Update Targets
+        <button
+          type="submit"
+          className="btn btn-amber"
+          style={{ width: "100%", marginBottom: "0.85rem" }}
+        >
+          Update targets
         </button>
       </form>
 
@@ -103,8 +109,8 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
 
       {!loading && !error && data && data.targets.length > 0 && (
         <div>
-          <div style={{ fontSize: "0.73rem", color: "var(--text-muted)", marginBottom: "0.45rem" }}>
-            Districts represented: {data.districts_represented.join(", ")}
+          <div className="target-summary">
+            {data.targets.length} targets · {data.districts_represented.join(", ")}
           </div>
           <div role="list" aria-label="Target list">
             {data.targets.map((t, idx) => (
@@ -119,24 +125,22 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
                 onClick={() => onSelectTarget(t)}
                 onKeyDown={(e) => handleKeyDown(idx, e)}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 700 }}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
+                <div className="target-top">
+                  <span className="target-name">
                     <span className="rank-badge">#{t.rank}</span>
                     <span>{t.district}</span>
                   </span>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.76rem", color: "var(--amber-bright)" }}>
-                    {t.score.toFixed(1)} ({t.percentile.toFixed(1)}%)
+                  <span className="target-score">
+                    {t.score.toFixed(1)} · {t.percentile.toFixed(1)}%
                   </span>
                 </div>
-                <div style={{ fontSize: "0.76rem", marginTop: "0.3rem", color: "var(--text-secondary)" }}>
-                  {t.reason}
-                </div>
-                <div style={{ fontSize: "0.71rem", color: "var(--text-muted)", marginTop: "0.2rem" }}>
+                <div className="target-reason">{t.reason}</div>
+                <div className="target-meta">
                   Nearest deposit:{" "}
                   {t.nearest_known_deposit
                     ? `${t.nearest_known_deposit.name} (${t.nearest_known_deposit.distance_km} km)`
                     : "N/A"}{" "}
-                  &middot; coverage: {t.confidence}
+                  · coverage: {t.confidence}
                 </div>
               </button>
             ))}

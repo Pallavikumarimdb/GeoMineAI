@@ -61,10 +61,11 @@ export const App: React.FC = () => {
 
   const [rightTab, setRightTab] = useState<RightTab>("explain");
   const [mobileTab, setMobileTab] = useState<MobileTab>("map");
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [validationOpen, setValidationOpen] = useState(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
-  const [leftWidth, setLeftWidth] = useState(310);
-  const [rightWidth, setRightWidth] = useState(420);
+  const [leftWidth, setLeftWidth] = useState(300);
+  const [rightWidth, setRightWidth] = useState(430);
   const [workspaceHydrated, setWorkspaceHydrated] = useState(false);
   const dragCleanupRef = useRef<(() => void) | null>(null);
 
@@ -165,7 +166,7 @@ export const App: React.FC = () => {
       if (side === "left") {
         setLeftWidth(Math.min(520, Math.max(230, startWidth + dx)));
       } else {
-        setRightWidth(Math.min(720, Math.max(300, startWidth - dx)));
+        setRightWidth(Math.min(720, Math.max(320, startWidth - dx)));
       }
     };
 
@@ -185,6 +186,19 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    setMobileToolsOpen(false);
+  }, [mobileTab]);
+
+  useEffect(() => {
+    if (!mobileToolsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileToolsOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileToolsOpen]);
 
   const loadBootstrap = useCallback(async () => {
     try {
@@ -337,7 +351,22 @@ export const App: React.FC = () => {
             aria-label="Toggle color theme"
             onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
           >
-            {theme === "dark" ? "Light" : "Dark"}
+            {theme === "dark" ? (
+              <>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+                </svg>
+                Light
+              </>
+            ) : (
+              <>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+                </svg>
+                Dark
+              </>
+            )}
           </button>
         </div>
       </header>
@@ -360,10 +389,24 @@ export const App: React.FC = () => {
           } as React.CSSProperties
         }
       >
+        {mobileToolsOpen && (
+          <div
+            className="mobile-drawer-backdrop"
+            aria-hidden="true"
+            onClick={() => setMobileToolsOpen(false)}
+          />
+        )}
+
         <aside
-          className={`sidebar-left ${mobileTab === "map" ? "" : "mobile-hidden"}`}
+          className={`sidebar-left ${mobileToolsOpen ? "mobile-open" : "mobile-hidden"}`}
           aria-label="Layers and coordinates"
         >
+          <div className="mobile-sidebar-head">
+            <span>Map controls</span>
+            <button type="button" className="btn" onClick={() => setMobileToolsOpen(false)}>
+              Close
+            </button>
+          </div>
           <CoordinateForm
             places={places}
             onInspect={(lat, lon) => {
@@ -386,6 +429,27 @@ export const App: React.FC = () => {
         </aside>
 
         <main className={`map-stage ${mobileTab === "map" ? "" : "mobile-hidden"}`}>
+          <button
+            type="button"
+            className="mobile-tools-btn"
+            onClick={() => setMobileToolsOpen(true)}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="M4 6h16M4 12h16M4 18h16" />
+              <circle cx="8" cy="6" r="2" fill="currentColor" stroke="none" />
+              <circle cx="16" cy="12" r="2" fill="currentColor" stroke="none" />
+              <circle cx="10" cy="18" r="2" fill="currentColor" stroke="none" />
+            </svg>
+            Layers &amp; location
+          </button>
           <div
             className="resize-handle resize-handle-left"
             role="separator"
@@ -393,7 +457,7 @@ export const App: React.FC = () => {
             aria-label="Resize left sidebar"
             title="Drag to resize left sidebar (double-click to reset)"
             onPointerDown={(e) => startResize("left", e)}
-            onDoubleClick={() => setLeftWidth(310)}
+            onDoubleClick={() => setLeftWidth(300)}
           />
           <MapView
             activeLayer={activeLayerObj}
@@ -415,7 +479,7 @@ export const App: React.FC = () => {
             aria-label="Resize right sidebar"
             title="Drag to resize right sidebar (double-click to reset)"
             onPointerDown={(e) => startResize("right", e)}
-            onDoubleClick={() => setRightWidth(420)}
+            onDoubleClick={() => setRightWidth(430)}
           />
         </main>
 
@@ -435,7 +499,6 @@ export const App: React.FC = () => {
               aria-selected={rightTab === "explain"}
               onClick={() => setRightTab("explain")}
             >
-              <span className="tab-dot" style={{ background: "#f59e0b" }} aria-hidden="true" />
               Explain
             </button>
             <button
@@ -445,7 +508,6 @@ export const App: React.FC = () => {
               aria-selected={rightTab === "targets"}
               onClick={() => setRightTab("targets")}
             >
-              <span className="tab-dot" style={{ background: "#10b981" }} aria-hidden="true" />
               Targets
             </button>
             <button
@@ -455,46 +517,47 @@ export const App: React.FC = () => {
               aria-selected={rightTab === "ask"}
               onClick={() => setRightTab("ask")}
             >
-              <span className="tab-dot" style={{ background: "#22d3ee" }} aria-hidden="true" />
               Ask
             </button>
           </div>
 
-          {rightTab === "explain" && (
-            <ExplainPanel
-              data={explainData}
-              model={model}
-              onChangeModel={handleModelSwitch}
-              loading={explainLoading}
-              error={explainError}
-              onRetry={
-                selectedCoord
-                  ? () => void inspectLocation(selectedCoord.lat, selectedCoord.lon)
-                  : undefined
-              }
-            />
-          )}
+          <div className="sidebar-right-body">
+            {rightTab === "explain" && (
+              <ExplainPanel
+                data={explainData}
+                model={model}
+                onChangeModel={handleModelSwitch}
+                loading={explainLoading}
+                error={explainError}
+                onRetry={
+                  selectedCoord
+                    ? () => void inspectLocation(selectedCoord.lat, selectedCoord.lon)
+                    : undefined
+                }
+              />
+            )}
 
-          {rightTab === "targets" && (
-            <TargetsPanel
-              data={targetsData}
-              n={targetsN}
-              minKm={targetsMinKm}
-              onChangeParams={(nVal, kmVal) => {
-                setTargetsN(nVal);
-                setTargetsMinKm(kmVal);
-              }}
-              onSelectTarget={handleSelectTarget}
-              selectedCellId={explainData?.cell_id ?? null}
-              loading={targetsLoading}
-              error={targetsError}
-              onRetry={() => void loadTargets(targetsN, targetsMinKm, model)}
-            />
-          )}
+            {rightTab === "targets" && (
+              <TargetsPanel
+                data={targetsData}
+                n={targetsN}
+                minKm={targetsMinKm}
+                onChangeParams={(nVal, kmVal) => {
+                  setTargetsN(nVal);
+                  setTargetsMinKm(kmVal);
+                }}
+                onSelectTarget={handleSelectTarget}
+                selectedCellId={explainData?.cell_id ?? null}
+                loading={targetsLoading}
+                error={targetsError}
+                onRetry={() => void loadTargets(targetsN, targetsMinKm, model)}
+              />
+            )}
 
-          {rightTab === "ask" && (
-            <AnalystPanel selectedPoint={selectedCoord} selectedModel={model} />
-          )}
+            {rightTab === "ask" && (
+              <AnalystPanel selectedPoint={selectedCoord} selectedModel={model} />
+            )}
+          </div>
         </aside>
       </div>
 

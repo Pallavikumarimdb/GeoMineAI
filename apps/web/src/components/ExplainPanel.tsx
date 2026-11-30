@@ -22,6 +22,26 @@ const COMP_META: Array<{
   { key: "deposition", label: "Deposition", color: "#34d399" },
 ];
 
+const CONFIDENCE_COLOR: Record<ExplainResponse["confidence"], string> = {
+  high: "var(--pos-bright)",
+  medium: "var(--amber-bright)",
+  low: "var(--neg-bright)",
+};
+
+/** Remove the trailing "(+0.458)" / "(below typical, -0.327)" suffix — the
+ *  value is already shown in its own column, so keeping it in the sentence
+ *  just makes the list noisy. */
+const cleanSignalText = (text: string) =>
+  text.replace(/\s*\([^()]*[+-]\d+(?:\.\d+)?\)\s*$/, "").trim();
+
+const ordinalPercentile = (value: number) => {
+  const whole = Math.floor(value);
+  const mod100 = whole % 100;
+  const suffix =
+    mod100 >= 11 && mod100 <= 13 ? "th" : (["th", "st", "nd", "rd"][whole % 10] ?? "th");
+  return `${value.toFixed(1)}${suffix} percentile`;
+};
+
 export const ExplainPanel: React.FC<ExplainPanelProps> = ({
   data,
   model,
@@ -39,17 +59,9 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
     : 1;
 
   return (
-    <section className="panel-card" aria-label="Cell explanation" style={{ flex: 1, minHeight: 0 }}>
-      {/* Header */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "0.85rem",
-        }}
-      >
-        <div className="section-head" style={{ marginBottom: 0 }}>
+    <section className="panel-card explain-panel" aria-label="Cell explanation">
+      <div className="panel-title-row">
+        <div className="section-head">
           <div className="icon-badge amber" aria-hidden="true">
             ✦
           </div>
@@ -58,11 +70,10 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
             <span className="section-sub">Mineral-system breakdown</span>
           </div>
         </div>
-        <div role="group" aria-label="Model selector" style={{ display: "flex", gap: "0.3rem" }}>
+        <div className="segmented" role="group" aria-label="Model selector">
           <button
             type="button"
-            className={`btn ${model === "baseline" ? "btn-primary" : ""}`}
-            style={{ fontSize: "0.78rem", padding: "0.36rem 0.7rem" }}
+            className="segmented-btn"
             aria-pressed={model === "baseline"}
             onClick={() => onChangeModel("baseline")}
           >
@@ -70,8 +81,7 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
           </button>
           <button
             type="button"
-            className={`btn ${model === "logreg" ? "btn-primary" : ""}`}
-            style={{ fontSize: "0.78rem", padding: "0.36rem 0.7rem" }}
+            className="segmented-btn"
             aria-pressed={model === "logreg"}
             onClick={() => onChangeModel("logreg")}
           >
@@ -93,37 +103,32 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
       )}
 
       {!loading && !error && !data && (
-        <p style={{ color: "var(--text-muted)", margin: 0, fontSize: "0.88rem", lineHeight: 1.5 }}>
-          Click anywhere on the study-area map, pick a target, or enter coordinates to inspect a
-          cell.
-        </p>
+        <div className="empty-state">
+          <div className="empty-state-icon" aria-hidden="true">
+            ⌖
+          </div>
+          <div className="empty-state-title">No cell selected</div>
+          <p>Click anywhere on the map, pick a target, or enter coordinates to inspect a cell.</p>
+        </div>
       )}
 
       {!loading && !error && data && (
         <div>
-          {/* Score hero */}
           <div className="score-hero">
             <div>
               <div className="score-num">{data.score.toFixed(1)}</div>
-              <div
-                style={{
-                  fontSize: "0.72rem",
-                  color: "var(--text-muted)",
-                  fontFamily: "var(--font-mono)",
-                  marginTop: "0.3rem",
-                }}
-              >
-                {data.cell_id} ({data.cell_lat.toFixed(4)}, {data.cell_lon.toFixed(4)})
+              <span className="score-label">Prospectivity score</span>
+            </div>
+            <div className="score-side">
+              <div className="pct-badge">{ordinalPercentile(data.percentile)}</div>
+              <div className="score-meta">
+                {data.model} · {data.model_role}
               </div>
             </div>
-            <div style={{ textAlign: "right" }}>
-              <div className="pct-badge">{data.percentile.toFixed(1)}th percentile</div>
-              <div
-                style={{ fontSize: "0.73rem", color: "var(--text-muted)", marginTop: "0.3rem" }}
-              >
-                {data.model} ({data.model_role})
-              </div>
-            </div>
+          </div>
+
+          <div className="cell-meta">
+            {data.cell_id} · {data.cell_lat.toFixed(4)}, {data.cell_lon.toFixed(4)}
           </div>
 
           {data.model === "logreg" && (
@@ -140,80 +145,82 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
             </div>
           )}
 
-          {/* Mineral-System Components */}
-          <h3>Mineral-System Components (0–1)</h3>
-          {COMP_META.map(({ key, label, color }) => {
-            const val = data.components[key];
-            return (
-              <div className="bar-row" key={key}>
-                <span style={{ fontSize: "0.84rem", color: "var(--text-secondary)" }}>{label}</span>
-                <div className="bar-track" aria-hidden="true">
-                  <div
-                    className="bar-fill"
-                    style={{ width: `${Math.min(100, val * 100)}%`, background: color }}
-                  />
-                </div>
-                <span
-                  style={{
-                    textAlign: "right",
-                    fontFamily: "var(--font-mono)",
-                    fontSize: "0.82rem",
-                    color: color,
-                    fontWeight: 700,
-                  }}
-                >
-                  {val.toFixed(2)}
-                </span>
-              </div>
-            );
-          })}
-
-          {/* Top Contributor */}
-          <h3>Top Contributor &amp; Drivers</h3>
-          <div
-            style={{
-              fontSize: "0.84rem",
-              marginBottom: "0.55rem",
-              color: "var(--text-secondary)",
-              lineHeight: 1.45,
-              padding: "0.5rem 0.65rem",
-              background: "rgba(34, 211, 238, 0.06)",
-              border: "1px solid rgba(34, 211, 238, 0.14)",
-              borderRadius: "8px",
-            }}
-          >
-            <strong style={{ color: "var(--accent-bright)" }}>Primary driver: </strong>
-            {data.top_contributor.text}
+          <div className="section-label">
+            <span>Mineral-system components</span>
+            <span className="section-label-hint">0–1 scale</span>
           </div>
-          <div>
-            {data.top_drivers.map((d) => {
-              const pct = Math.min(100, (Math.abs(d.lift) / maxAbsLift) * 100);
+          <div className="component-list">
+            {COMP_META.map(({ key, label, color }) => {
+              const val = data.components[key];
               return (
-                <div key={d.family} className="driver-pill">
-                  <div style={{ color: "var(--text-secondary)", fontSize: "0.82rem" }}>{d.text}</div>
-                  <div className="factor-bar-track" aria-hidden="true">
-                    <div className="factor-bar-fill pos" style={{ width: `${pct}%` }} />
+                <div className="bar-row" key={key}>
+                  <span className="bar-label">{label}</span>
+                  <div className="bar-track" aria-hidden="true">
+                    <div
+                      className="bar-fill"
+                      style={{ width: `${Math.min(100, val * 100)}%`, background: color }}
+                    />
                   </div>
+                  <span className="bar-value" style={{ color }}>
+                    {val.toFixed(2)}
+                  </span>
                 </div>
               );
             })}
           </div>
 
-          {/* Limiting Factors */}
+          <div className="section-label">
+            <span>Why this score</span>
+          </div>
+          <div className="callout">
+            <strong>Primary driver: </strong>
+            {cleanSignalText(data.top_contributor.text)}
+          </div>
+          <div className="signal-list">
+            {data.top_drivers
+              .filter((d) => d.family !== data.top_contributor.family)
+              .map((d) => {
+                const pct = Math.min(100, (Math.abs(d.lift) / maxAbsLift) * 100);
+                return (
+                  <div key={d.family} className="signal-row">
+                    <span className="signal-icon pos" aria-hidden="true">
+                      ↑
+                    </span>
+                    <div className="signal-body">
+                      <div className="signal-text">{cleanSignalText(d.text)}</div>
+                      <div className="factor-bar-track" aria-hidden="true">
+                        <div className="factor-bar-fill pos" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                    <span className="signal-value pos">
+                      {d.lift >= 0 ? "+" : ""}
+                      {d.lift.toFixed(3)}
+                    </span>
+                  </div>
+                );
+              })}
+          </div>
+
           {data.limiting_factors.length > 0 && (
             <>
-              <h3>Limiting Factors</h3>
-              <div>
+              <div className="section-label">
+                <span>Limiting factors</span>
+              </div>
+              <div className="signal-list">
                 {data.limiting_factors.map((d) => {
                   const pct = Math.min(100, (Math.abs(d.lift) / maxAbsLift) * 100);
                   return (
-                    <div key={d.family} className="limit-pill">
-                      <div style={{ color: "var(--text-secondary)", fontSize: "0.82rem" }}>
-                        {d.text}
+                    <div key={d.family} className="signal-row">
+                      <span className="signal-icon neg" aria-hidden="true">
+                        ↓
+                      </span>
+                      <div className="signal-body">
+                        <div className="signal-text">{cleanSignalText(d.text)}</div>
+                        <div className="factor-bar-track" aria-hidden="true">
+                          <div className="factor-bar-fill neg" style={{ width: `${pct}%` }} />
+                        </div>
                       </div>
-                      <div className="factor-bar-track" aria-hidden="true">
-                        <div className="factor-bar-fill neg" style={{ width: `${pct}%` }} />
-                      </div>
+                      <span className="signal-value neg">{d.lift.toFixed(3)}</span>
                     </div>
                   );
                 })}
@@ -221,23 +228,15 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
             </>
           )}
 
-          {/* Data Coverage */}
-          <h3>Data Coverage</h3>
+          <div className="section-label">
+            <span>Data coverage</span>
+          </div>
           <div
-            style={{
-              fontSize: "0.82rem",
-              fontWeight: 700,
-              color:
-                data.confidence === "high"
-                  ? "var(--pos-bright)"
-                  : data.confidence === "low"
-                    ? "var(--neg-bright)"
-                    : "var(--amber-bright)",
-              marginBottom: "0.4rem",
-              textTransform: "capitalize",
-            }}
+            className="coverage-status"
+            style={{ color: CONFIDENCE_COLOR[data.confidence] }}
           >
-            ● {data.confidence} coverage
+            <span className="coverage-dot" aria-hidden="true" />
+            {data.confidence} coverage
           </div>
           <div className="chip-row">
             {data.coverage.evidence_bases_present.map((b) => (
@@ -251,74 +250,86 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
               </span>
             ))}
           </div>
+          {data.coverage.notes && (
+            <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", lineHeight: 1.45 }}>
+              {data.coverage.notes}
+            </div>
+          )}
 
-          {/* Nearest Known Deposit */}
-          <h3>Nearest Known Deposit (Display Only)</h3>
-          <div
-            style={{
-              fontSize: "0.84rem",
-              marginBottom: "0.5rem",
-              color: "var(--text-secondary)",
-              lineHeight: 1.45,
-            }}
-          >
-            {data.nearest_known_deposit
-              ? `${data.nearest_known_deposit.name} — ${data.nearest_known_deposit.distance_km} km, ${data.nearest_known_deposit.type}`
-              : "None in dataset"}
-          </div>
+          <details className="details-card">
+            <summary>
+              Reference details
+              <span className="summary-hint">Deposit · GA comparison · caveats</span>
+            </summary>
+            <div className="details-body">
+              <h3>Nearest known deposit (display only)</h3>
+              <div className="detail-kv">
+                <span>Deposit</span>
+                <span>
+                  {data.nearest_known_deposit
+                    ? `${data.nearest_known_deposit.name} · ${data.nearest_known_deposit.distance_km} km`
+                    : "None in dataset"}
+                </span>
+              </div>
+              {data.nearest_known_deposit && (
+                <div className="detail-kv">
+                  <span>Type</span>
+                  <span>{data.nearest_known_deposit.type}</span>
+                </div>
+              )}
 
-          {/* GA Map Comparison */}
-          <h3>GA Map Comparison (Percentile Space)</h3>
-          <table className="validation-table">
-            <thead>
-              <tr>
-                <th>Map</th>
-                <th>GA %ile</th>
-                <th>Diff (Ours − GA)</th>
-                <th>Largest Gap</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(data.comparison).map(([k, v]) => (
-                <tr key={k}>
-                  <td>{k}</td>
-                  <td>{v.percentile.toFixed(1)}%</td>
-                  <td
-                    style={{
-                      color:
-                        Math.abs(v.percentile_diff) > 15
-                          ? "var(--neg-bright)"
-                          : "var(--text-secondary)",
-                      fontWeight: Math.abs(v.percentile_diff) > 15 ? 700 : undefined,
-                    }}
-                  >
-                    {v.percentile_diff >= 0 ? "+" : ""}
-                    {v.percentile_diff.toFixed(1)} pp
-                  </td>
-                  <td>
-                    {String(v.largest_component_gap.component)} (
-                    {Number(v.largest_component_gap.gap_points).toFixed(1)} pp)
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              <h3>GA map comparison (percentile space)</h3>
+              <table className="validation-table">
+                <thead>
+                  <tr>
+                    <th>Map</th>
+                    <th>GA %ile</th>
+                    <th>Diff</th>
+                    <th>Largest gap</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(data.comparison).map(([k, v]) => (
+                    <tr key={k}>
+                      <td>{k}</td>
+                      <td>{v.percentile.toFixed(1)}%</td>
+                      <td
+                        style={{
+                          color:
+                            Math.abs(v.percentile_diff) > 15
+                              ? "var(--neg-bright)"
+                              : "var(--text-secondary)",
+                          fontWeight: Math.abs(v.percentile_diff) > 15 ? 700 : undefined,
+                        }}
+                      >
+                        {v.percentile_diff >= 0 ? "+" : ""}
+                        {v.percentile_diff.toFixed(1)} pp
+                      </td>
+                      <td>
+                        {String(v.largest_component_gap.component)} (
+                        {Number(v.largest_component_gap.gap_points).toFixed(1)} pp)
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
 
-          {/* Caveats */}
-          <h3>Caveats</h3>
-          <ul
-            style={{
-              margin: "0.2rem 0 0 1.1rem",
-              padding: 0,
-              fontSize: "0.8rem",
-              color: "var(--text-muted)",
-              lineHeight: 1.5,
-            }}
-          >
-            {data.caveats.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
+              <h3>Caveats</h3>
+              <ul
+                style={{
+                  margin: "0.2rem 0 0 1.1rem",
+                  padding: 0,
+                  fontSize: "0.76rem",
+                  color: "var(--text-muted)",
+                  lineHeight: 1.5,
+                }}
+              >
+                {data.caveats.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </div>
+          </details>
         </div>
       )}
     </section>
