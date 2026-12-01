@@ -53,3 +53,8 @@ class AnalystRateLimiter:
 
             q.append(now_mono)
             self._daily_count += 1
+
+            if len(self._ip_hits) > 1000:
+                stale = [ip for ip, dq in self._ip_hits.items() if not dq or dq[-1] < cutoff]
+                for ip in stale:
+                    del self._ip_hits[ip]

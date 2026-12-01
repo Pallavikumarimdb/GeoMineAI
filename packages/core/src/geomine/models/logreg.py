@@ -146,6 +146,7 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
             out_lodo,
             out_per_district,
             out_pairs,
+            out_folds,
             out_buf_folds,
             out_bl_abl,
             out_bl_lodo,
@@ -314,9 +315,15 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
             py.append(y[test_idx])
             pr.append(fold_percentile_ranks(pipe.predict_proba(X[test_idx])[:, 1]))
             pb.append(valid_blocks[test_idx])
-        y_p, r_p, b_p = np.concatenate(py), np.concatenate(pr), np.concatenate(pb)
-        boot = bootstrap_pooled_metrics(y_p, r_p, n_boot=2000, seed=42)
-        b_boot = block_bootstrap_pooled_metrics(y_p, r_p, b_p, n_boot=2000, seed=42)
+        if not py:
+            boot = bootstrap_pooled_metrics(np.array([], dtype=np.int64), np.array([]))
+            b_boot = block_bootstrap_pooled_metrics(
+                np.array([], dtype=np.int64), np.array([]), np.array([])
+            )
+        else:
+            y_p, r_p, b_p = np.concatenate(py), np.concatenate(pr), np.concatenate(pb)
+            boot = bootstrap_pooled_metrics(y_p, r_p, n_boot=2000, seed=42)
+            b_boot = block_bootstrap_pooled_metrics(y_p, r_p, b_p, n_boot=2000, seed=42)
         buf_rows.append({"model": ablation, "n_skipped_folds": n_skipped, **boot, **b_boot})
 
     for model_name, sc_arr in static_models.items():
@@ -329,9 +336,15 @@ def run_train(force: bool = False, profile: str | None = None) -> Path:
             py.append(y[test_idx])
             pr.append(fold_percentile_ranks(sc_arr[test_idx]))
             pb.append(valid_blocks[test_idx])
-        y_p, r_p, b_p = np.concatenate(py), np.concatenate(pr), np.concatenate(pb)
-        boot = bootstrap_pooled_metrics(y_p, r_p, n_boot=2000, seed=42)
-        b_boot = block_bootstrap_pooled_metrics(y_p, r_p, b_p, n_boot=2000, seed=42)
+        if not py:
+            boot = bootstrap_pooled_metrics(np.array([], dtype=np.int64), np.array([]))
+            b_boot = block_bootstrap_pooled_metrics(
+                np.array([], dtype=np.int64), np.array([]), np.array([])
+            )
+        else:
+            y_p, r_p, b_p = np.concatenate(py), np.concatenate(pr), np.concatenate(pb)
+            boot = bootstrap_pooled_metrics(y_p, r_p, n_boot=2000, seed=42)
+            b_boot = block_bootstrap_pooled_metrics(y_p, r_p, b_p, n_boot=2000, seed=42)
         buf_rows.append({"model": model_name, "n_skipped_folds": n_skipped, **boot, **b_boot})
     pd.DataFrame(buf_rows).to_parquet(out_buffered, index=False)
 

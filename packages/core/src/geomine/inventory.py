@@ -397,12 +397,14 @@ def run_inventory(force: bool = False) -> None:
     )
 
     if force or not cfg.layers.layers:
-        yaml_payload = {
+        yaml_payload: dict[str, Any] = {
             "inventory_errors": all_errors,
             "layers": {
                 name: entry.model_dump(exclude_none=True) for name, entry in proposed_roles.items()
             },
         }
+        if cfg.layers.driver_templates:
+            yaml_payload["driver_templates"] = cfg.layers.driver_templates
         layers_yaml.write_text(
             "# Proposed layer roles (review and confirm at Gate 1)\n"
             + yaml.safe_dump(yaml_payload, sort_keys=False),

@@ -96,6 +96,31 @@ def fold_percentile_ranks(scores: np.ndarray) -> np.ndarray:
     return (s.rank(method="average", ascending=True) / len(s)).to_numpy(dtype=np.float64)
 
 
+def _precompute_rank_contributions(
+    y: np.ndarray,
+    r: np.ndarray,
+    pos_ranks: np.ndarray,
+    neg_ranks: np.ndarray,
+) -> tuple[np.ndarray, dict[int, np.ndarray]]:
+    """Precompute per-deposit Mann-Whitney U and fractional top-K% inclusion."""
+    n_total = len(y)
+    n_neg = len(neg_ranks)
+    sorted_desc = np.sort(r)[::-1]
+    dep_in_top: dict[int, np.ndarray] = {}
+    for k in (5, 10, 20):
+        n_top = (k / 100.0) * n_total
+        cutoff = sorted_desc[min(n_total - 1, max(0, int(np.ceil(n_top)) - 1))]
+        n_above = int((r > cutoff).sum())
+        n_tied = int((r == cutoff).sum())
+        frac = min(1.0, max(0.0, n_top - n_above) / n_tied) if n_tied > 0 else 0.0
+        dep_in_top[k] = np.where(pos_ranks > cutoff, 1.0, np.where(pos_ranks == cutoff, frac, 0.0))
+
+    idx_left = np.searchsorted(neg_ranks, pos_ranks, side="left")
+    idx_right = np.searchsorted(neg_ranks, pos_ranks, side="right")
+    dep_auc = (idx_left + 0.5 * (idx_right - idx_left)) / n_neg
+    return dep_auc, dep_in_top
+
+
 def bootstrap_pooled_metrics(
     y_pooled: np.ndarray,
     ranks_pooled: np.ndarray,
@@ -121,6 +146,15 @@ def bootstrap_pooled_metrics(
             "auc": float("nan"),
             "auc_ci_low": float("nan"),
             "auc_ci_high": float("nan"),
+            "capture_5": float("nan"),
+            "capture_5_ci_low": float("nan"),
+            "capture_5_ci_high": float("nan"),
+            "capture_10": float("nan"),
+            "capture_10_ci_low": float("nan"),
+            "capture_10_ci_high": float("nan"),
+            "capture_20": float("nan"),
+            "capture_20_ci_low": float("nan"),
+            "capture_20_ci_high": float("nan"),
         }
 
     # Point estimates
@@ -129,24 +163,7 @@ def bootstrap_pooled_metrics(
     cap10_pt = capture_at_k(y, r, 10.0)
     cap20_pt = capture_at_k(y, r, 20.0)
 
-    # Precompute per-deposit fractional inclusion in top K% against full pooled array
-    n_total = len(y)
-    sorted_desc = np.sort(r)[::-1]
-    dep_in_top: dict[int, np.ndarray] = {}
-    for k in (5, 10, 20):
-        n_top = (k / 100.0) * n_total
-        cutoff = sorted_desc[min(n_total - 1, max(0, int(np.ceil(n_top)) - 1))]
-        n_above = int((r > cutoff).sum())
-        n_tied = int((r == cutoff).sum())
-        frac = min(1.0, max(0.0, n_top - n_above) / n_tied) if n_tied > 0 else 0.0
-        w = np.where(pos_ranks > cutoff, 1.0, np.where(pos_ranks == cutoff, frac, 0.0))
-        dep_in_top[k] = w
-
-    # Precompute per-deposit Mann-Whitney U contribution vs fixed negative ranks:
-    # P(pos > neg) + 0.5 * P(pos == neg)
-    idx_left = np.searchsorted(neg_ranks, pos_ranks, side="left")
-    idx_right = np.searchsorted(neg_ranks, pos_ranks, side="right")
-    dep_auc = (idx_left + 0.5 * (idx_right - idx_left)) / n_neg
+    dep_auc, dep_in_top = _precompute_rank_contributions(y, r, pos_ranks, neg_ranks)
 
     rng = np.random.default_rng(seed)
     boot_idx = rng.integers(0, n_pos, size=(n_boot, n_pos))
@@ -207,20 +224,7 @@ def block_bootstrap_pooled_metrics(
         }
 
     # Per-deposit AUC and top-K inclusion vectors
-    idx_left = np.searchsorted(neg_ranks, pos_ranks, side="left")
-    idx_right = np.searchsorted(neg_ranks, pos_ranks, side="right")
-    dep_auc = (idx_left + 0.5 * (idx_right - idx_left)) / n_neg
-
-    n_total = len(y)
-    sorted_desc = np.sort(r)[::-1]
-    dep_in_top: dict[int, np.ndarray] = {}
-    for k in (5, 10, 20):
-        n_top = (k / 100.0) * n_total
-        cutoff = sorted_desc[min(n_total - 1, max(0, int(np.ceil(n_top)) - 1))]
-        n_above = int((r > cutoff).sum())
-        n_tied = int((r == cutoff).sum())
-        frac = min(1.0, max(0.0, n_top - n_above) / n_tied) if n_tied > 0 else 0.0
-        dep_in_top[k] = np.where(pos_ranks > cutoff, 1.0, np.where(pos_ranks == cutoff, frac, 0.0))
+    dep_auc, dep_in_top = _precompute_rank_contributions(y, r, pos_ranks, neg_ranks)
 
     # Group deposit indices by block
     block_dep_indices = [np.where(pos_blocks == blk)[0] for blk in unique_pos_blocks]

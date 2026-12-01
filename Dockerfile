@@ -27,8 +27,6 @@ FROM python:3.11-slim AS app
 RUN useradd --create-home --shell /bin/bash geomine
 WORKDIR /app
 COPY --from=py-builder /app/.venv /app/.venv
-COPY --from=py-builder /app/packages/core/src /app/packages/core/src
-COPY --from=py-builder /app/apps/api/src /app/apps/api/src
 COPY --from=web-builder /web/dist /app/static
 COPY config /app/config
 
@@ -45,7 +43,7 @@ EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
 
-CMD ["uvicorn", "geomine_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "geomine_api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
 
 FROM ghcr.io/osgeo/gdal:ubuntu-small-3.9.2 AS pipeline
 

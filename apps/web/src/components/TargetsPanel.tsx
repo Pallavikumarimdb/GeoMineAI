@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { TargetItem, TargetsResponse } from "../api/client";
 import { ErrorState } from "./ErrorState";
 
@@ -31,13 +31,27 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
   error,
   onRetry,
 }) => {
-  const [nInput, setNInput] = useState(n);
-  const [kmInput, setKmInput] = useState(minKm);
+  const [nInput, setNInput] = useState(String(n));
+  const [kmInput, setKmInput] = useState(String(minKm));
   const btnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    setNInput(String(n));
+  }, [n]);
+
+  useEffect(() => {
+    setKmInput(String(minKm));
+  }, [minKm]);
 
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
-    onChangeParams(Math.min(20, Math.max(1, nInput)), Math.min(200, Math.max(0, kmInput)));
+    const parsedN = Number.parseInt(nInput, 10);
+    const parsedKm = Number.parseFloat(kmInput);
+    const nextN = Number.isFinite(parsedN) ? Math.min(20, Math.max(1, parsedN)) : n;
+    const nextKm = Number.isFinite(parsedKm) ? Math.min(200, Math.max(0, parsedKm)) : minKm;
+    setNInput(String(nextN));
+    setKmInput(String(nextKm));
+    onChangeParams(nextN, nextKm);
   };
 
   const handleKeyDown = (idx: number, e: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -74,7 +88,7 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
               min={1}
               max={20}
               value={nInput}
-              onChange={(e) => setNInput(Number(e.target.value))}
+              onChange={(e) => setNInput(e.target.value)}
             />
           </div>
           <div className="field-row">
@@ -85,7 +99,7 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
               min={0}
               max={200}
               value={kmInput}
-              onChange={(e) => setKmInput(Number(e.target.value))}
+              onChange={(e) => setKmInput(e.target.value)}
             />
           </div>
         </div>

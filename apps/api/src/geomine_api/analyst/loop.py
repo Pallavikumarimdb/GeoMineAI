@@ -33,6 +33,39 @@ async def run_analyst_turn(
     llm_client: LLMClient | None = None,
     on_event: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
 ) -> dict[str, Any]:
+    """Run one analyst conversation turn with per-session serialization."""
+    async with session.lock:
+        return await _run_analyst_turn_locked(
+            app=app,
+            cfg=cfg,
+            session=session,
+            sessions=sessions,
+            user_message=user_message,
+            selected_point=selected_point,
+            selected_model=selected_model,
+            history=history,
+            memory_notes=memory_notes,
+            previous_chats=previous_chats,
+            llm_client=llm_client,
+            on_event=on_event,
+        )
+
+
+async def _run_analyst_turn_locked(
+    *,
+    app: FastAPI,
+    cfg: AnalystConfig,
+    session: SessionState,
+    sessions: SessionStore,
+    user_message: str,
+    selected_point: tuple[float, float] | None = None,
+    selected_model: str | None = None,
+    history: list[dict[str, str]] | None = None,
+    memory_notes: list[str] | None = None,
+    previous_chats: list[str] | None = None,
+    llm_client: LLMClient | None = None,
+    on_event: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
+) -> dict[str, Any]:
     """Run one analyst conversation turn with tool execution and groundedness check."""
     t_start = time.perf_counter()
     llm_ms = 0.0
@@ -178,6 +211,8 @@ async def run_analyst_turn(
             min(cfg.llm_timeout_s, max(1.0, cfg.total_timeout_s - (time.perf_counter() - t_start))),
         )
         llm_ms += (time.perf_counter() - t_llm) * 1000.0
+        if result.model:
+            used_model = result.model
         draft_answer = result.content.strip()
 
     all_tool_outputs = session.tool_outputs + new_tool_outputs

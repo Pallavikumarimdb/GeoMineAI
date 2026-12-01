@@ -200,7 +200,19 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
   const [hydrated, setHydrated] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const silentAbortRef = useRef(false);
+  const copyTimerRef = useRef<number | null>(null);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      silentAbortRef.current = true;
+      abortRef.current?.abort();
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeThreadId) ?? null,
@@ -323,6 +335,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
       : undefined;
 
     setLoading(true);
+    silentAbortRef.current = false;
     setQuestion("");
     setDrawer("none");
     setStreamQuestion(trimmed);
@@ -412,7 +425,10 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
-        setErrorBanner("Request cancelled.");
+        if (!silentAbortRef.current) {
+          setErrorBanner("Request cancelled.");
+        }
+        silentAbortRef.current = false;
       } else if (err instanceof GeoMineApiError && err.status === 503) {
         setErrorBanner(
           "The AI analyst is not available right now. The map and explanations still work."
@@ -440,6 +456,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
   };
 
   const handleNewChat = () => {
+    silentAbortRef.current = true;
     abortRef.current?.abort();
     setActiveThreadId(null);
     setDrawer("none");
@@ -449,6 +466,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
   };
 
   const handleSelectThread = (threadId: string) => {
+    silentAbortRef.current = true;
     abortRef.current?.abort();
     setActiveThreadId(threadId);
     setDrawer("none");
@@ -502,9 +520,13 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
     if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(text);
     }
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
     setCopiedTurnId(turnId);
-    window.setTimeout(() => {
+    copyTimerRef.current = window.setTimeout(() => {
       setCopiedTurnId((curr) => (curr === turnId ? null : curr));
+      copyTimerRef.current = null;
     }, 1500);
   };
 
@@ -661,7 +683,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
         continue;
       }
 
-      if (/^\|.+\|$/.test(trimmed) || (tableLines.length > 0 && trimmed.includes("|"))) {
+      if (/^\|.+\|$/.test(trimmed) || (tableLines.length > 0 && /^\|.*\|$/.test(trimmed))) {
         flushList();
         tableLines.push(trimmed);
         continue;
@@ -945,7 +967,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
       )}
 
       {/* Scrollable chat thread */}
-      <div className="chatbot-thread" aria-live="polite">
+      <div className="chatbot-thread" aria-live={loading ? "off" : "polite"}>
         {turns.length === 0 && !loading && (
           <div className="chatbot-welcome">
             <div className="chatbot-welcome-head">

@@ -10,7 +10,7 @@ import pandas as pd
 import rasterio
 from affine import Affine
 from pyproj import Transformer
-from rasterio.warp import Resampling, calculate_default_transform, reproject
+from rasterio.warp import Resampling, reproject
 
 from geomine.cache import compute_step_key, is_step_cached, write_step_cache
 from geomine.checks import assert_no_extreme_values
@@ -52,9 +52,6 @@ def build_grid_dataframe(cfg: GeoMineConfig, gdb_path: Path) -> pd.DataFrame:
     crs_metric = cfg.grid.crs_metric
 
     with rasterio.open(f"OpenFileGDB:{gdb_path}:Blank_raster") as src:
-        _, width, height = calculate_default_transform(
-            src.crs, crs_metric, src.width, src.height, *src.bounds
-        )
         # Recompute exact projected bounds from all 4 corners
         t_to_m = Transformer.from_crs(src.crs, crs_metric, always_xy=True)
         corners_x, corners_y = t_to_m.transform(

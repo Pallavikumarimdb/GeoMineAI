@@ -147,9 +147,14 @@ export const App: React.FC = () => {
     rightWidth,
   ]);
 
+  const targetsAbortRef = useRef<AbortController | null>(null);
+  const explainAbortRef = useRef<AbortController | null>(null);
+
   useEffect(() => {
     return () => {
       dragCleanupRef.current?.();
+      targetsAbortRef.current?.abort();
+      explainAbortRef.current?.abort();
     };
   }, []);
 
@@ -175,12 +180,28 @@ export const App: React.FC = () => {
       document.body.style.userSelect = "";
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("blur", stop);
       dragCleanupRef.current = null;
     };
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    window.addEventListener("blur", stop);
     dragCleanupRef.current = stop;
+  };
+
+  const handleResizeKeyDown = (side: "left" | "right", e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 40 : 16;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const dir = e.key === "ArrowRight" ? 1 : -1;
+    if (side === "left") {
+      setLeftWidth((w) => Math.min(520, Math.max(230, w + dir * step)));
+    } else {
+      setRightWidth((w) => Math.min(720, Math.max(320, w - dir * step)));
+    }
   };
 
   useEffect(() => {
@@ -235,15 +256,28 @@ export const App: React.FC = () => {
 
   const loadTargets = useCallback(
     async (nVal: number, minKmVal: number, m: "baseline" | "logreg") => {
+      targetsAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      targetsAbortRef.current = ctrl;
       setTargetsLoading(true);
       setTargetsError(null);
       try {
-        const res = await apiClient.getTargets({ n: nVal, min_km_from_known: minKmVal, model: m });
-        setTargetsData(res);
+        const res = await apiClient.getTargets({
+          n: nVal,
+          min_km_from_known: minKmVal,
+          model: m,
+          signal: ctrl.signal,
+        });
+        if (!ctrl.signal.aborted) {
+          setTargetsData(res);
+        }
       } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         setTargetsError(err instanceof Error ? err.message : "Failed to load targets.");
       } finally {
-        setTargetsLoading(false);
+        if (targetsAbortRef.current === ctrl) {
+          setTargetsLoading(false);
+        }
       }
     },
     []
@@ -259,18 +293,23 @@ export const App: React.FC = () => {
 
   const inspectLocation = useCallback(
     async (lat: number, lon: number, activeModel: "baseline" | "logreg" = model) => {
+      explainAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      explainAbortRef.current = ctrl;
       setSelectedCoord({ lat, lon });
       setExplainLoading(true);
       setExplainError(null);
       setRightTab("explain");
       setMobileTab("explain");
       try {
-        const res = await apiClient.getExplain(lat, lon, activeModel);
+        const res = await apiClient.getExplain(lat, lon, activeModel, ctrl.signal);
+        if (ctrl.signal.aborted) return;
         setExplainData(res);
         setLiveAnnouncement(
           `Explanation loaded for cell ${res.cell_id}, score ${res.score.toFixed(1)}, data coverage ${res.confidence}.`
         );
       } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         if (err instanceof GeoMineApiError) {
           setExplainError({ message: err.message, hint: err.hint });
           setLiveAnnouncement(`Error: ${err.message}`);
@@ -281,7 +320,9 @@ export const App: React.FC = () => {
         }
         setExplainData(null);
       } finally {
-        setExplainLoading(false);
+        if (explainAbortRef.current === ctrl) {
+          setExplainLoading(false);
+        }
       }
     },
     [model]
@@ -466,10 +507,15 @@ export const App: React.FC = () => {
           <div
             className="resize-handle resize-handle-left"
             role="separator"
+            tabIndex={0}
             aria-orientation="vertical"
             aria-label="Resize left sidebar"
+            aria-valuenow={leftWidth}
+            aria-valuemin={230}
+            aria-valuemax={520}
             title="Drag to resize left sidebar (double-click to reset)"
             onPointerDown={(e) => startResize("left", e)}
+            onKeyDown={(e) => handleResizeKeyDown("left", e)}
             onDoubleClick={() => setLeftWidth(300)}
           />
           <MapView
@@ -488,10 +534,15 @@ export const App: React.FC = () => {
           <div
             className="resize-handle resize-handle-right"
             role="separator"
+            tabIndex={0}
             aria-orientation="vertical"
             aria-label="Resize right sidebar"
+            aria-valuenow={rightWidth}
+            aria-valuemin={320}
+            aria-valuemax={720}
             title="Drag to resize right sidebar (double-click to reset)"
             onPointerDown={(e) => startResize("right", e)}
+            onKeyDown={(e) => handleResizeKeyDown("right", e)}
             onDoubleClick={() => setRightWidth(430)}
           />
         </main>

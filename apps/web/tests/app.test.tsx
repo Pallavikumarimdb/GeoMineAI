@@ -461,9 +461,11 @@ describe("GeoMine Web", () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
     const { App } = await import("../src/App");
     render(<App />);
-    expect(
-      screen.getByText("Scores are a relative ranking, not a probability of finding a deposit.")
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByText("Scores are a relative ranking, not a probability of finding a deposit.")
+      ).toBeInTheDocument();
+    });
     vi.restoreAllMocks();
   });
 });

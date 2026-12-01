@@ -88,7 +88,7 @@ const PanController: React.FC<{
   const fittedRealRef = useRef(false);
 
   useEffect(() => {
-    if (bounds && (!fittedRealRef.current || hasRealBounds)) {
+    if (bounds && !fittedRealRef.current) {
       map.fitBounds(bounds, { padding: [10, 10] });
       if (hasRealBounds) fittedRealRef.current = true;
     }
@@ -198,7 +198,10 @@ export const MapView: React.FC<MapViewProps> = ({
   const activeBasemap = BASEMAPS[basemap];
 
   // Build inverse mask once footprint is loaded
-  const inverseMask = footprint ? buildInverseMask(footprint) : null;
+  const inverseMask = useMemo(
+    () => (footprint ? buildInverseMask(footprint) : null),
+    [footprint]
+  );
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
@@ -250,7 +253,7 @@ export const MapView: React.FC<MapViewProps> = ({
         {/* Inverse mask: subtly dims the basemap outside the study footprint */}
         {inverseMask && (
           <GeoJSON
-            key="inverse-mask"
+            key={`inverse-mask-${basemap}`}
             data={inverseMask as GeoJSON.GeoJsonObject}
             style={{
               fillColor: basemap === "terrain" ? "#0f172a" : "#05070e",

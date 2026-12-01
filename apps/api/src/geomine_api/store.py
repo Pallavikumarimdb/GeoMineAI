@@ -88,7 +88,6 @@ class ArtifactStore:
         self.lon = valid_grid["lon"].to_numpy(dtype=np.float32)
         self.lat = valid_grid["lat"].to_numpy(dtype=np.float32)
         self.area_km2 = valid_grid["area_m2"].to_numpy(dtype=np.float32) / 1e6
-        self.cell_tree = cKDTree(np.column_stack([self.x_m, self.y_m]))
 
         # Align explanation & coverage tables to valid_grid order
         key = valid_grid[["cell_id"]]
@@ -149,6 +148,9 @@ class ArtifactStore:
         self.lr_comps = np.column_stack(
             [exp_lr[f"comp_{c}"].to_numpy(dtype=np.float32) for c in COMPONENTS]
         )
+        self.lr_comps_pct = np.column_stack(
+            [self._pct_rank(self.lr_comps[:, i]) for i in range(len(COMPONENTS))]
+        )
         self.lr_families = [s.family for s in FAMILY_REGISTRY if f"contrib_{s.family}" in exp_lr]
         self.lr_contribs = np.column_stack(
             [exp_lr[f"contrib_{f}"].to_numpy(dtype=np.float32) for f in self.lr_families]
@@ -167,7 +169,7 @@ class ArtifactStore:
         )
 
         # Known deposits & cKDTree
-        self.deposits = self._load_deposits(valid_grid, labels_df)
+        self.deposits = self._load_deposits(labels_df)
         if self.deposits:
             dep_xy = np.array([[d["x_m"], d["y_m"]] for d in self.deposits], dtype=np.float64)
             self.deposit_tree: cKDTree | None = cKDTree(dep_xy)
@@ -190,13 +192,15 @@ class ArtifactStore:
         )
         places_path = config_dir / "places.yaml"
         self.places: list[dict[str, Any]] = (
-            yaml.safe_load(places_path.read_text(encoding="utf-8")).get("places", [])
+            (yaml.safe_load(places_path.read_text(encoding="utf-8")) or {}).get("places", [])
             if places_path.exists()
             else []
         )
         layers_cfg_path = config_dir / "layers.yaml"
         self.driver_templates: dict[str, str] = (
-            yaml.safe_load(layers_cfg_path.read_text(encoding="utf-8")).get("driver_templates", {})
+            (yaml.safe_load(layers_cfg_path.read_text(encoding="utf-8")) or {}).get(
+                "driver_templates", {}
+            )
             if layers_cfg_path.exists()
             else {}
         )
@@ -238,9 +242,7 @@ class ArtifactStore:
             comp_pcts.append(self._pct_rank(vals))
         return sc, pct, np.column_stack(comp_pcts)
 
-    def _load_deposits(
-        self, valid_grid: pd.DataFrame, labels_df: pd.DataFrame
-    ) -> list[dict[str, Any]]:
+    def _load_deposits(self, labels_df: pd.DataFrame) -> list[dict[str, Any]]:
         """Load the 28 IOCG deposits from deposits.parquet (or labels fallback)."""
         dep_path = self.artifacts_dir / "deposits.parquet"
         cell_lookup = {str(cid): idx for idx, cid in enumerate(self.cell_ids)}

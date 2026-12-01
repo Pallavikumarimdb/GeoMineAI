@@ -1454,7 +1454,7 @@ button.chip:hover {
 }
 
 .chatbot-drawer-link:hover {
-  color: var(--danger);
+  color: var(--neg-bright);
 }
 
 .chatbot-drawer-close {
@@ -1540,7 +1540,7 @@ button.chip:hover {
 }
 
 .chatbot-history-del:hover {
-  color: var(--danger);
+  color: var(--neg-bright);
 }
 
 .chatbot-memory-toggles {

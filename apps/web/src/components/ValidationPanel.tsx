@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import type { MetaResponse } from "../api/client";
 import { ErrorState } from "./ErrorState";
 
@@ -28,7 +28,21 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
   error,
   onRetry,
 }) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
+
+  const formatCi = (ci: unknown, scale = 1, digits = 3, suffix = ""): string => {
+    if (!Array.isArray(ci) || ci.length < 2) return "—";
+    return `${(Number(ci[0]) * scale).toFixed(digits)}${suffix}, ${(Number(ci[1]) * scale).toFixed(digits)}${suffix}`;
+  };
 
   const val = meta?.validation as Record<string, unknown> | undefined;
   const headline = val?.headline as Record<string, unknown> | undefined;
@@ -41,7 +55,15 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
   const lodo = val?.lodo as { indicative_note: string; transfers: ValModelRow[] } | undefined;
 
   return (
-    <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label="Validation Report">
+    <div
+      className="drawer-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Validation Report"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="drawer-panel">
         <div className="drawer-head">
           <div>
@@ -87,7 +109,9 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
                 <p style={{ margin: "0.75rem 0 0", fontSize: "0.76rem", color: "var(--text-secondary)" }}>
                   <strong style={{ color: "var(--text)" }}>{String(headline.primary_model)}</strong>{" "}
                   · {String(headline.scheme)} · AUC block CI:{" "}
-                  {(headline.auc_block_ci as number[]).map((x) => x.toFixed(3)).join(" – ")}
+                  {Array.isArray(headline.auc_block_ci)
+                    ? headline.auc_block_ci.map((x) => Number(x).toFixed(3)).join(" – ")
+                    : "—"}
                 </p>
                 <p style={{ margin: "0.3rem 0 0", fontSize: "0.73rem", color: "var(--text-muted)" }}>
                   {String(headline.caveat)}
@@ -113,13 +137,10 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
                       <tr key={r.model}>
                         <td>{r.model}</td>
                         <td>
-                          {r.auc.toFixed(3)} [{r.auc_block_ci[0].toFixed(3)},{" "}
-                          {r.auc_block_ci[1].toFixed(3)}]
+                          {r.auc.toFixed(3)} [{formatCi(r.auc_block_ci)}]
                         </td>
                         <td>
-                          {(r.capture_10 * 100).toFixed(1)}% [
-                          {(r.capture_10_block_ci[0] * 100).toFixed(1)}%,{" "}
-                          {(r.capture_10_block_ci[1] * 100).toFixed(1)}%]
+                          {(r.capture_10 * 100).toFixed(1)}% [{formatCi(r.capture_10_block_ci, 100, 1, "%")}]
                         </td>
                       </tr>
                     ))}
@@ -147,8 +168,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
                       <tr key={r.model}>
                         <td>{r.model}</td>
                         <td>
-                          {r.auc.toFixed(3)} [{r.auc_block_ci[0].toFixed(3)},{" "}
-                          {r.auc_block_ci[1].toFixed(3)}]
+                          {r.auc.toFixed(3)} [{formatCi(r.auc_block_ci)}]
                         </td>
                         <td>{(r.capture_10 * 100).toFixed(1)}%</td>
                       </tr>
@@ -176,8 +196,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
                         <td>{r.transfer}</td>
                         <td>{r.model}</td>
                         <td>
-                          {r.auc.toFixed(3)} [{r.auc_block_ci[0].toFixed(3)},{" "}
-                          {r.auc_block_ci[1].toFixed(3)}]
+                          {r.auc.toFixed(3)} [{formatCi(r.auc_block_ci)}]
                         </td>
                         <td>{(r.capture_10 * 100).toFixed(1)}%</td>
                       </tr>

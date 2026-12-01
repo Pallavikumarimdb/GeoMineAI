@@ -314,6 +314,7 @@ def run_labels(force: bool = False, profile: str | None = None) -> Path:
         raise FileNotFoundError(f"Missing {grid_path}. Run `geomine grid` first.")
     xlsx_path = cfg.paths.raw_dir / "149917_01_1.xlsx"
     out_path = cfg.paths.artifacts_dir / "labels.parquet"
+    deposits_path = cfg.paths.artifacts_dir / "deposits.parquet"
     docs_path = cfg.paths.docs_dir / "labels.md"
     cache_dir = cfg.paths.interim_dir / ".cache"
 
@@ -321,7 +322,11 @@ def run_labels(force: bool = False, profile: str | None = None) -> Path:
         cfg.config_hash(), [grid_path, xlsx_path], extra=f"labels_v2:{cfg.grid.active_profile}"
     )
     if is_step_cached(
-        cache_dir, f"labels_{cfg.grid.active_profile}", step_key, [out_path, docs_path], force
+        cache_dir,
+        f"labels_{cfg.grid.active_profile}",
+        step_key,
+        [out_path, deposits_path, docs_path],
+        force,
     ):
         print(f"[labels] Cached {out_path} is up to date.")
         return out_path
@@ -332,9 +337,7 @@ def run_labels(force: bool = False, profile: str | None = None) -> Path:
     cfg.paths.artifacts_dir.mkdir(parents=True, exist_ok=True)
     cfg.paths.docs_dir.mkdir(parents=True, exist_ok=True)
     labels_df.to_parquet(out_path, index=False)
-    pd.DataFrame(stats["positives"]).to_parquet(
-        cfg.paths.artifacts_dir / "deposits.parquet", index=False
-    )
+    pd.DataFrame(stats["positives"]).to_parquet(deposits_path, index=False)
     docs_path.write_text(_format_labels_md(cfg, stats), encoding="utf-8")
     write_step_cache(cache_dir, f"labels_{cfg.grid.active_profile}", step_key)
     print(

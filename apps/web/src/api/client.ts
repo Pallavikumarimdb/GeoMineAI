@@ -6,8 +6,6 @@ export type CellResponse = components["schemas"]["CellResponse"];
 export type ExplainResponse = components["schemas"]["ExplainResponse"];
 export type TargetsResponse = components["schemas"]["TargetsResponse"];
 export type TargetItem = components["schemas"]["TargetItem"];
-export type CompareRequest = components["schemas"]["CompareRequest"];
-export type CompareResponse = components["schemas"]["CompareResponse"];
 export type PlacesResponse = components["schemas"]["PlacesResponse"];
 export type PlaceItem = components["schemas"]["PlaceItem"];
 export type LayersResponse = components["schemas"]["LayersResponse"];
@@ -37,8 +35,7 @@ export class GeoMineApiError extends Error {
   }
 }
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+async function parseResponseBody(res: Response): Promise<unknown> {
   const text = await res.text();
   let parsed: unknown = null;
   if (text) {
@@ -55,7 +52,12 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     }
     throw new GeoMineApiError(res.status, "http_error", `Request failed (${res.status})`);
   }
-  return parsed as T;
+  return parsed;
+}
+
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  return (await parseResponseBody(res)) as T;
 }
 
 export type AskStreamEvent =
@@ -75,13 +77,17 @@ export const apiClient = {
   getFootprint: () => requestJson<GeoJSON.FeatureCollection>("/layers/footprint.geojson"),
   getCell: (lat: number, lon: number, model: "baseline" | "logreg" = "baseline") =>
     requestJson<CellResponse>(`/cell?lat=${lat}&lon=${lon}&model=${model}`),
-  getExplain: (lat: number, lon: number, model: "baseline" | "logreg" = "baseline") =>
-    requestJson<ExplainResponse>(`/explain?lat=${lat}&lon=${lon}&model=${model}`),
+  getExplain: (lat: number, lon: number, model: "baseline" | "logreg" = "baseline", signal?: AbortSignal) =>
+    requestJson<ExplainResponse>(
+      `/explain?lat=${lat}&lon=${lon}&model=${model}`,
+      signal ? { signal } : undefined
+    ),
   getTargets: (params: {
     n: number;
     min_km_from_known: number;
     min_spacing_km?: number;
     model?: "baseline" | "logreg";
+    signal?: AbortSignal;
   }) => {
     const q = new URLSearchParams({
       n: String(params.n),
@@ -89,14 +95,11 @@ export const apiClient = {
       min_spacing_km: String(params.min_spacing_km ?? 20),
       model: params.model ?? "baseline",
     });
-    return requestJson<TargetsResponse>(`/targets?${q.toString()}`);
+    return requestJson<TargetsResponse>(
+      `/targets?${q.toString()}`,
+      params.signal ? { signal: params.signal } : undefined
+    );
   },
-  compare: (body: CompareRequest) =>
-    requestJson<CompareResponse>("/compare", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    }),
   ask: async (
     body: AskRequest,
     signal?: AbortSignal,
@@ -123,23 +126,7 @@ export const apiClient = {
 
     const contentType = res.headers.get("content-type") ?? "";
     if (!res.ok || !contentType.includes("text/event-stream") || !res.body) {
-      const text = await res.text();
-      let parsed: unknown = null;
-      if (text) {
-        try {
-          parsed = JSON.parse(text);
-        } catch {
-          parsed = null;
-        }
-      }
-      if (!res.ok) {
-        const errObj = (parsed as ApiErrorBody | null)?.error;
-        if (errObj && typeof errObj.code === "string" && typeof errObj.message === "string") {
-          throw new GeoMineApiError(res.status, errObj.code, errObj.message, errObj.hint);
-        }
-        throw new GeoMineApiError(res.status, "http_error", `Request failed (${res.status})`);
-      }
-      return parsed as AskResponse;
+      return (await parseResponseBody(res)) as AskResponse;
     }
 
     const reader = res.body.getReader();
@@ -147,30 +134,47 @@ export const apiClient = {
     let buffer = "";
     let finalResponse: AskResponse | null = null;
 
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split(/\r?\n/);
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        if (!line.startsWith("data:")) continue;
-        const raw = line.slice(5).trim();
-        if (!raw) continue;
-        let ev: AskStreamEvent;
-        try {
-          ev = JSON.parse(raw) as AskStreamEvent;
-        } catch {
-          continue;
+    const processLine = (line: string) => {
+      if (!line.startsWith("data:")) return;
+      const raw = line.slice(5).trim();
+      if (!raw) return;
+      let ev: AskStreamEvent;
+      try {
+        ev = JSON.parse(raw) as AskStreamEvent;
+      } catch {
+        return;
+      }
+      onEvent(ev);
+      if (ev.type === "error") {
+        throw new GeoMineApiError(ev.status, ev.code, ev.message, ev.hint);
+      }
+      if (ev.type === "done") {
+        finalResponse = ev.response;
+      }
+    };
+
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) {
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            for (const line of buffer.split(/\r?\n/)) {
+              processLine(line);
+            }
+          }
+          break;
         }
-        onEvent(ev);
-        if (ev.type === "error") {
-          throw new GeoMineApiError(ev.status, ev.code, ev.message, ev.hint);
-        }
-        if (ev.type === "done") {
-          finalResponse = ev.response;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          processLine(line);
         }
       }
+    } finally {
+      reader.cancel().catch(() => {});
+      reader.releaseLock();
     }
 
     if (!finalResponse) {

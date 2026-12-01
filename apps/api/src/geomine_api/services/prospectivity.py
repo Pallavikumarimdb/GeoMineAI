@@ -203,13 +203,15 @@ def _drivers_and_limits(
         )
         for j in neg_idx
     ]
-    best_j = top_idx[0]
-    top_contrib = TopContributor(
-        family=families[best_j],
-        layer_title=store.family_label(families[best_j]),
-        component=store.family_component(families[best_j]),
-        text=_driver_text(best_j),
-    )
+    top_contrib: TopContributor | None = None
+    if len(top_idx) > 0:
+        best_j = top_idx[0]
+        top_contrib = TopContributor(
+            family=families[best_j],
+            layer_title=store.family_label(families[best_j]),
+            component=store.family_component(families[best_j]),
+            text=_driver_text(best_j),
+        )
     return top_contrib, top_drivers, limiting
 
 
@@ -225,10 +227,9 @@ def _nearest_deposit(store: ArtifactStore, idx: int) -> NearestDeposit | None:
     )
 
 
-def get_cell(store: ArtifactStore, lat: float, lon: float, model: str) -> CellResponse:
-    """Return prospectivity score and 4 component scores for a single cell (no GA values)."""
-    _validate_model(model)
-    idx = _lookup_valid_idx(store, lat, lon)
+def _build_cell_response(
+    store: ArtifactStore, idx: int, lat: float, lon: float, model: str
+) -> CellResponse:
     scores, pcts, comps, _, _, _, _, version, role = _model_arrays(store, model)
 
     return CellResponse(
@@ -252,10 +253,18 @@ def get_cell(store: ArtifactStore, lat: float, lon: float, model: str) -> CellRe
     )
 
 
+def get_cell(store: ArtifactStore, lat: float, lon: float, model: str) -> CellResponse:
+    """Return prospectivity score and 4 component scores for a single cell (no GA values)."""
+    _validate_model(model)
+    idx = _lookup_valid_idx(store, lat, lon)
+    return _build_cell_response(store, idx, lat, lon, model)
+
+
 def get_explain(store: ArtifactStore, lat: float, lon: float, model: str) -> ExplainResponse:
     """Return full per-cell explanation: contributions, lifts, coverage, and GA comparison."""
-    cell = get_cell(store, lat, lon, model)
+    _validate_model(model)
     idx = _lookup_valid_idx(store, lat, lon)
+    cell = _build_cell_response(store, idx, lat, lon, model)
     _, pcts, comps, families, contribs, lifts, _, _, _ = _model_arrays(store, model)
 
     fam_items = [
@@ -318,7 +327,7 @@ def get_explain(store: ArtifactStore, lat: float, lon: float, model: str) -> Exp
         )
 
     our_pct = float(pcts[idx])
-    our_comp_pcts = store.bl_comps_pct[idx]
+    our_comp_pcts = store.lr_comps_pct[idx] if model == "logreg" else store.bl_comps_pct[idx]
 
     def _ga_item(
         ga_sc: np.ndarray, ga_pct: np.ndarray, ga_comp_pcts: np.ndarray

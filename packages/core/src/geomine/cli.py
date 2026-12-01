@@ -110,7 +110,7 @@ def explain(
 def layers(
     profile: str | None = typer.Option(None, "--profile", help="Grid profile: dev or final."),
 ) -> None:
-    """Render EPSG:4326 PNG overlays, layers.json, and footprint.geojson."""
+    """Render EPSG:3857 PNG overlays, layers.json, and footprint.geojson."""
     from geomine.layers_render import run_layers
 
     run_layers(profile=profile)

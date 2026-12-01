@@ -34,19 +34,12 @@ from geomine.checks import (
 from geomine.config import GeoMineConfig, load_config
 from geomine.contracts import FeaturesSchema
 from geomine.features.registry import FAMILY_REGISTRY, AggRule
+from geomine.grid import find_input_gdb
 from geomine.io.download import find_all_gdb_paths
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-
-def _find_input_gdb(raw_dir: Path) -> Path:
-    """Locate ``IOCG_Input_Data.gdb`` in the raw data directory."""
-    for p in find_all_gdb_paths(raw_dir):
-        if p.name == "IOCG_Input_Data.gdb":
-            return p
-    raise FileNotFoundError(f"IOCG_Input_Data.gdb not found under {raw_dir}")
 
 
 def _find_prospectivity_gdb(raw_dir: Path) -> Path:
@@ -266,7 +259,6 @@ def extract_ga_baseline(
                 src_transform = src.transform
                 src_crs = src.crs
 
-            dst_arr = np.full((nrows, ncols), np.nan, dtype=np.float64)
             # Reproject with float data; use Resampling.average
             dst_f32 = np.zeros((nrows, ncols), dtype=np.float32)
             with warnings.catch_warnings():
@@ -279,7 +271,7 @@ def extract_ga_baseline(
                     dst_transform=dst_transform,
                     dst_crs=dst_crs,
                     resampling=Resampling.average,
-                    src_nodata=3.4e38,
+                    src_nodata=np.nan,
                     dst_nodata=np.nan,
                 )
             dst_arr = dst_f32.astype(np.float64)
@@ -369,7 +361,7 @@ def run_features(force: bool = False, profile: str | None = None) -> Path:
         return out_features
 
     raw_dir = cfg.paths.raw_dir
-    input_gdb = _find_input_gdb(raw_dir)
+    input_gdb = find_input_gdb(raw_dir)
     prosp_gdb = _find_prospectivity_gdb(raw_dir)
 
     grid_df = pd.read_parquet(grid_path)

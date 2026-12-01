@@ -11,16 +11,6 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class ErrorDetail(BaseModel):
-    code: str
-    message: str
-    hint: str | None = None
-
-
-class ErrorResponse(BaseModel):
-    error: ErrorDetail
-
-
 class HealthResponse(BaseModel):
     """Service liveness and artifact readiness status."""
 
@@ -330,7 +320,7 @@ class AskContext(BaseModel):
 
 
 class AskRequest(BaseModel):
-    conversation_id: str | None = None
+    conversation_id: str | None = Field(default=None, max_length=128)
     message: str | None = Field(default=None, min_length=1, max_length=1000)
     question: str | None = Field(default=None, min_length=1, max_length=1000)
     context: AskContext | None = None

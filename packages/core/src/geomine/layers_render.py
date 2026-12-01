@@ -111,14 +111,12 @@ def run_layers(profile: str | None = None) -> Path:
         cfg.grid.crs_metric, "EPSG:3857", ncols, nrows, minx, miny, maxx, maxy
     )
     if dst_w > 1600:
-        scale = 1600.0 / dst_w
+        orig_w, orig_h = dst_w, dst_h
+        scale = 1600.0 / orig_w
         dst_w = 1600
-        dst_h = max(1, int(round(dst_h * scale)))
+        dst_h = max(1, int(round(orig_h * scale)))
         west_m, north_m = dst_transform * (0, 0)
-        east_m, south_m = dst_transform * (
-            int(round(dst_w / scale)),
-            int(round(dst_h / scale)),
-        )
+        east_m, south_m = dst_transform * (orig_w, orig_h)
         dst_transform = Affine.translation(west_m, north_m) * Affine.scale(
             (east_m - west_m) / dst_w, -(north_m - south_m) / dst_h
         )

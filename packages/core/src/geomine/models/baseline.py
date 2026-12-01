@@ -158,7 +158,7 @@ def run_baseline(force: bool = False, profile: str | None = None) -> Path:
     """Score every valid cell with the transparent geometric-mean baseline.
 
     Writes ``scores_baseline.parquet`` with columns:
-      cell_id, baseline_score, source_<comp>, energy_<comp>, ...
+      cell_id, baseline_score, comp_<comp>, ...
     (one column per component contribution).
     """
     cfg = load_config(profile=profile)

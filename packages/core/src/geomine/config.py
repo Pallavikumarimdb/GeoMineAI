@@ -47,6 +47,8 @@ class PathsConfig(BaseModel):
             self.data_dir = self.root / self.data_dir
         if not self.artifacts_dir.is_absolute():
             self.artifacts_dir = self.root / self.artifacts_dir
+        if not self.docs_dir.is_absolute():
+            self.docs_dir = self.root / self.docs_dir
         return self
 
     @property

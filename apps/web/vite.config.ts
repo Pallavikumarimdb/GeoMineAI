@@ -5,6 +5,15 @@ const API_TARGET = "http://localhost:8000";
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          leaflet: ["leaflet", "react-leaflet"],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

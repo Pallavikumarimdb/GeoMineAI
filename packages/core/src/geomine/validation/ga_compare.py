@@ -54,19 +54,6 @@ def load_comparison_scores(art_dir: Path) -> pd.DataFrame:
     return pd.concat(parts, axis=1)
 
 
-def top_k_overlap(
-    scores_a: pd.Series,
-    scores_b: pd.Series,
-    k_pct: float = 10.0,
-) -> float:
-    """Fraction of top-K% cells shared between two score columns."""
-    n = len(scores_a)
-    n_top = max(1, int(n * k_pct / 100.0))
-    top_a = set(scores_a.nlargest(n_top).index)
-    top_b = set(scores_b.nlargest(n_top).index)
-    return len(top_a & top_b) / n_top
-
-
 def _ci_overlap_note(summary_df: pd.DataFrame) -> str:
     """Check whether the top two models' 95% deposit-bootstrap AUC CIs overlap."""
     if len(summary_df) < 2:
@@ -358,6 +345,8 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
             ]
         )
         for model in unbuf_df.index:
+            if model not in buf_df.index:
+                continue
             u = unbuf_df.loc[model]
             b = buf_df.loc[model]
             lines.append(

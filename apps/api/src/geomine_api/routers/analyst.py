@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from collections.abc import AsyncIterator
 from typing import Any
@@ -18,6 +19,13 @@ from geomine_api.errors import APIError
 from geomine_api.schemas import AskRequest, AskResponse
 
 router = APIRouter()
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
 
 
 @router.post("/ask", response_model=AskResponse, tags=["analyst"])
@@ -41,7 +49,7 @@ async def ask(request: Request, body: AskRequest) -> Any:
             hint="No LLM is configured",
         )
 
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _client_ip(request)
     try:
         limiter.check_and_record(client_ip)
     except RateLimitExceeded as exc:
@@ -129,6 +137,8 @@ async def ask(request: Request, body: AskRequest) -> Any:
             finally:
                 if not task.done():
                     task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await task
 
         return StreamingResponse(
             _event_stream(),

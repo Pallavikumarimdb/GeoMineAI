@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import threading
 import time
 import uuid
@@ -18,6 +19,7 @@ class SessionState:
     messages: list[dict[str, Any]] = field(default_factory=list)
     tool_outputs: list[str] = field(default_factory=list)
     user_messages: list[str] = field(default_factory=list)
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
 class SessionStore:
@@ -41,6 +43,9 @@ class SessionStore:
         expired = [k for k, v in self._sessions.items() if now - v.updated_at > self.ttl_s]
         for k in expired:
             del self._sessions[k]
+        if self.max_sessions <= 0:
+            self._sessions.clear()
+            return
         while len(self._sessions) >= self.max_sessions:
             oldest_key = min(self._sessions, key=lambda k: self._sessions[k].updated_at)
             del self._sessions[oldest_key]
@@ -110,3 +115,8 @@ class SessionStore:
             sess.messages = self._trim_messages_locked(sess.messages, self.max_history_messages)
             sess.tool_outputs.extend(new_tool_outputs)
             sess.user_messages.append(user_text)
+            if self.max_history_messages > 0:
+                if len(sess.tool_outputs) > self.max_history_messages:
+                    sess.tool_outputs = sess.tool_outputs[-self.max_history_messages :]
+                if len(sess.user_messages) > self.max_history_messages:
+                    sess.user_messages = sess.user_messages[-self.max_history_messages :]
