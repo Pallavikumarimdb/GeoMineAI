@@ -554,9 +554,17 @@ export const App: React.FC = () => {
               />
             )}
 
-            {rightTab === "ask" && (
+            <div
+              style={{
+                display: rightTab === "ask" ? "flex" : "none",
+                flexDirection: "column",
+                flex: 1,
+                minHeight: 0,
+              }}
+              aria-hidden={rightTab !== "ask"}
+            >
               <AnalystPanel selectedPoint={selectedCoord} selectedModel={model} />
-            )}
+            </div>
           </div>
         </aside>
       </div>

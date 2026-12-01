@@ -27,6 +27,7 @@ class ScriptedLLM:
     def __init__(self, responses: list[LLMResult | Exception]) -> None:
         self._responses = list(responses)
         self.calls: int = 0
+        self.last_messages: list[dict[str, Any]] = []
 
     async def complete(
         self,
@@ -35,6 +36,7 @@ class ScriptedLLM:
         timeout_s: float,
     ) -> LLMResult:
         self.calls += 1
+        self.last_messages = list(messages)
         item = self._responses.pop(0)
         if isinstance(item, Exception):
             raise item
@@ -273,3 +275,61 @@ def test_ask_route_rate_limit_and_response_shape(synthetic_client: TestClient) -
     r2 = synthetic_client.post("/ask", json={"message": "Second request"})
     assert r2.status_code == 429
     assert r2.json()["error"]["code"] == "rate_limited"
+
+
+def test_session_sliding_window_and_ask_history_memory(synthetic_client: TestClient) -> None:
+    store = SessionStore(max_turns=None, max_history_messages=4)
+    sess, limit = store.get_or_create("sliding")
+    assert not limit
+    store.save_turn(
+        sess,
+        [
+            {"role": "user", "content": "q1"},
+            {"role": "assistant", "content": "", "tool_calls": [{"id": "t1"}]},
+            {"role": "tool", "tool_call_id": "t1", "content": "{}"},
+            {"role": "assistant", "content": "a1"},
+        ],
+        ["{}"],
+        "q1",
+    )
+    store.save_turn(
+        sess,
+        [{"role": "user", "content": "q2"}, {"role": "assistant", "content": "a2"}],
+        [],
+        "q2",
+    )
+    assert len(sess.messages) <= 4
+    assert sess.messages[0]["role"] == "user"
+
+    app = synthetic_client.app
+    llm = ScriptedLLM(
+        [
+            LLMResult(content="Continuing your Cloncurry analysis using your Tennant Creek focus."),
+        ]
+    )
+    app.state.analyst_cfg = AnalystConfig(llm_api_key="test", per_ip_per_min=10, daily_cap=50)
+    app.state.analyst_limiter = AnalystRateLimiter(per_ip_per_min=10, daily_cap=50)
+    app.state.analyst_sessions = SessionStore(max_turns=None)
+    app.state.analyst_llm = llm
+
+    resp = synthetic_client.post(
+        "/ask",
+        json={
+            "conversation_id": "restored-conv-1",
+            "message": "Continue from our previous chat about Cloncurry",
+            "history": [
+                {"role": "user", "content": "Check Cloncurry (-20.7, 140.5)"},
+                {"role": "assistant", "content": "Reviewed Cloncurry geology."},
+            ],
+            "context": {
+                "selected_model": "baseline",
+                "memory_notes": ["Focus on Tennant Creek targets"],
+                "previous_chats": ["Chat 'Mount Isa': compared east region"],
+            },
+        },
+    )
+    assert resp.status_code == 200
+    assert "Focus on Tennant Creek targets" in llm.last_messages[0]["content"]
+    assert "Mount Isa" in llm.last_messages[0]["content"]
+    assert llm.last_messages[1] == {"role": "user", "content": "Check Cloncurry (-20.7, 140.5)"}
+    assert llm.last_messages[2] == {"role": "assistant", "content": "Reviewed Cloncurry geology."}

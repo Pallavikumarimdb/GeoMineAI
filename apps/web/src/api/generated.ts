@@ -255,6 +255,10 @@ export interface components {
             selected_point?: components["schemas"]["SelectedPointContext"] | null;
             /** Selected Model */
             selected_model?: ("baseline" | "logreg") | null;
+            /** Memory Notes */
+            memory_notes?: string[] | null;
+            /** Previous Chats */
+            previous_chats?: string[] | null;
         };
         /** AskRequest */
         AskRequest: {
@@ -265,6 +269,8 @@ export interface components {
             /** Question */
             question?: string | null;
             context?: components["schemas"]["AskContext"] | null;
+            /** History */
+            history?: components["schemas"]["ChatHistoryMessage"][] | null;
         };
         /** AskResponse */
         AskResponse: {
@@ -341,6 +347,16 @@ export interface components {
              * @enum {string}
              */
             model_role: "primary" | "comparator";
+        };
+        /** ChatHistoryMessage */
+        ChatHistoryMessage: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
         };
         /**
          * CompareRequest

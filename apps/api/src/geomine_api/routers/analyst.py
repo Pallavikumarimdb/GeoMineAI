@@ -58,10 +58,18 @@ async def ask(request: Request, body: AskRequest) -> Any:
 
     sel_pt = None
     sel_model = None
+    memory_notes = None
+    previous_chats = None
     if body.context is not None:
         if body.context.selected_point is not None:
             sel_pt = (body.context.selected_point.lat, body.context.selected_point.lon)
         sel_model = body.context.selected_model
+        memory_notes = body.context.memory_notes
+        previous_chats = body.context.previous_chats
+
+    history = (
+        [{"role": m.role, "content": m.content} for m in body.history] if body.history else None
+    )
 
     accept = request.headers.get("accept", "")
     if "text/event-stream" in accept:
@@ -80,6 +88,9 @@ async def ask(request: Request, body: AskRequest) -> Any:
                     user_message=user_msg,
                     selected_point=sel_pt,
                     selected_model=sel_model,
+                    history=history,
+                    memory_notes=memory_notes,
+                    previous_chats=previous_chats,
                     llm_client=llm_client,
                     on_event=_on_event,
                 )
@@ -134,6 +145,9 @@ async def ask(request: Request, body: AskRequest) -> Any:
             user_message=user_msg,
             selected_point=sel_pt,
             selected_model=sel_model,
+            history=history,
+            memory_notes=memory_notes,
+            previous_chats=previous_chats,
             llm_client=llm_client,
         )
     except AnalystUnavailableError as exc:

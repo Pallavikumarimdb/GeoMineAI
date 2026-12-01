@@ -304,9 +304,16 @@ class SelectedPointContext(BaseModel):
     lon: float
 
 
+class ChatHistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=12000)
+
+
 class AskContext(BaseModel):
     selected_point: SelectedPointContext | None = None
     selected_model: Literal["baseline", "logreg"] | None = None
+    memory_notes: list[str] | None = Field(default=None, max_length=25)
+    previous_chats: list[str] | None = Field(default=None, max_length=10)
 
 
 class AskRequest(BaseModel):
@@ -314,6 +321,7 @@ class AskRequest(BaseModel):
     message: str | None = Field(default=None, min_length=1, max_length=1000)
     question: str | None = Field(default=None, min_length=1, max_length=1000)
     context: AskContext | None = None
+    history: list[ChatHistoryMessage] | None = Field(default=None, max_length=40)
 
     def resolved_message(self) -> str:
         text = (self.message or self.question or "").strip()

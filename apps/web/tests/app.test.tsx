@@ -313,6 +313,146 @@ describe("GeoMine Web", () => {
     vi.restoreAllMocks();
   });
 
+  it("persists chat threads, passes history and memory, and supports switching previous chats", async () => {
+    const user = userEvent.setup();
+    const spy = vi
+      .spyOn(apiClient, "ask")
+      .mockResolvedValueOnce({
+        conversation_id: "conv-mem-1",
+        answer: "Saved your Tennant Creek focus.",
+        tool_calls: [],
+        groundedness: {
+          checked: true,
+          passed: true,
+          n_numbers: 0,
+          ungrounded_numbers: [],
+          notes: "No figures.",
+        },
+        model: "mock-llm",
+        timings: { llm_ms: 8.0, tools_ms: 0.0, total_ms: 8.0 },
+      })
+      .mockResolvedValueOnce({
+        conversation_id: "conv-mem-1",
+        answer: "Follow-up response referencing your history.",
+        tool_calls: [],
+        groundedness: {
+          checked: true,
+          passed: true,
+          n_numbers: 0,
+          ungrounded_numbers: [],
+          notes: "No figures.",
+        },
+        model: "mock-llm",
+        timings: { llm_ms: 9.0, tools_ms: 0.0, total_ms: 9.0 },
+      })
+      .mockResolvedValueOnce({
+        conversation_id: "conv-mem-2",
+        answer: "Started a fresh chat while recalling your previous chat.",
+        tool_calls: [],
+        groundedness: {
+          checked: true,
+          passed: true,
+          n_numbers: 0,
+          ungrounded_numbers: [],
+          notes: "No figures.",
+        },
+        model: "mock-llm",
+        timings: { llm_ms: 9.0, tools_ms: 0.0, total_ms: 9.0 },
+      });
+
+    render(<AnalystPanel />);
+    const input = screen.getByLabelText(/Ask an exploration question/i);
+
+    await user.type(input, "Remember that I focus on Tennant Creek.");
+    await user.click(screen.getByRole("button", { name: /Ask Analyst/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Memory updated: I focus on Tennant Creek/i)).toBeInTheDocument();
+    });
+
+    await user.type(input, "Continue exploring there");
+    await user.click(screen.getByRole("button", { name: /Ask Analyst/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Follow-up response referencing your history/i)).toBeInTheDocument();
+    });
+
+    // Second call should include prior turn in history and memory note in context
+    const secondPayload = spy.mock.calls[1][0];
+    expect(secondPayload.history).toEqual([
+      { role: "user", content: "Remember that I focus on Tennant Creek." },
+      { role: "assistant", content: "Saved your Tennant Creek focus." },
+    ]);
+    expect(secondPayload.context?.memory_notes).toContain("I focus on Tennant Creek");
+
+    // Start new chat and verify previous chat stays in History & is passed as previous_chats
+    await user.click(screen.getByRole("button", { name: /New chat/i }));
+    await user.type(input, "What did I explore in my previous chat?");
+    await user.click(screen.getByRole("button", { name: /Ask Analyst/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Started a fresh chat while recalling your previous chat/i)).toBeInTheDocument();
+    });
+
+    const thirdPayload = spy.mock.calls[2][0];
+    expect(thirdPayload.context?.previous_chats?.[0]).toMatch(/Tennant Creek/i);
+
+    // Open History drawer and switch back to the first chat
+    await user.click(screen.getByRole("button", { name: /History \(2\)/i }));
+    const firstHistoryItem = screen.getByRole("button", {
+      name: /^Remember that I focus on Tennant Creek\..*turns/i,
+    });
+    await user.click(firstHistoryItem);
+    expect(screen.getByText(/Follow-up response referencing your history/i)).toBeInTheDocument();
+
+    vi.restoreAllMocks();
+  });
+
+  it("clears input immediately on submit and renders markdown tables and italics", async () => {
+    const user = userEvent.setup();
+    let resolveAsk!: (val: Awaited<ReturnType<typeof apiClient.ask>>) => void;
+    const pending = new Promise<Awaited<ReturnType<typeof apiClient.ask>>>((res) => {
+      resolveAsk = res;
+    });
+    vi.spyOn(apiClient, "ask").mockReturnValueOnce(pending);
+
+    render(<AnalystPanel />);
+    const input = screen.getByLabelText(/Ask an exploration question/i) as HTMLInputElement;
+    await user.type(input, "Compare models");
+    await user.click(screen.getByRole("button", { name: /Ask Analyst/i }));
+
+    // Input should clear immediately while request is still in-flight
+    expect(input.value).toBe("");
+    expect(screen.getByText("Compare models")).toBeInTheDocument();
+
+    resolveAsk({
+      conversation_id: "conv-fmt-1",
+      answer: [
+        "#### Model Summary",
+        "*Relative ranking only*",
+        "",
+        "| Model | AUC |",
+        "| --- | --- |",
+        "| baseline | 0.898 |",
+      ].join("\n"),
+      tool_calls: [],
+      groundedness: {
+        checked: true,
+        passed: true,
+        n_numbers: 1,
+        ungrounded_numbers: [],
+        notes: "Verified.",
+      },
+      model: "mock-llm",
+      timings: { llm_ms: 5.0, tools_ms: 0.0, total_ms: 5.0 },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Model Summary")).toBeInTheDocument();
+      expect(screen.getByText("Relative ranking only")).toBeInTheDocument();
+      expect(screen.getByRole("table")).toBeInTheDocument();
+      expect(screen.getByText("0.898")).toBeInTheDocument();
+    });
+    vi.restoreAllMocks();
+  });
+
   it("keeps the permanent not-a-probability banner visible in App", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
     const { App } = await import("../src/App");
