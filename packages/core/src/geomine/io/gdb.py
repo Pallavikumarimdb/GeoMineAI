@@ -269,8 +269,9 @@ def inspect_all_gdb_layers(
             layers.append(meta)
             seen_names.add(str(name))
     except Exception as exc:
+        err_msg = str(exc).replace(str(gdb_path), gdb_path.name)
         errors[f"{gdb_path.name}::OGR_vector_listing"] = (
-            f"Expected OGR vector listing error ({exc}). "
+            f"Expected OGR vector listing error ({err_msg}). "
             "IOCG_Input_Data.gdb is raster-only (32 ESRI rasters, confirmed by "
             "Metadata Statement180920.docx and IOCG_Input_Data.zip); IOCG_Prospectivity.gdb's "
             "only vector layer (TISA_Investigation_Area) uses .cdf compression and is read "

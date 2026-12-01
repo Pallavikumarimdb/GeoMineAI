@@ -1,11 +1,11 @@
 # Proposed layer roles (review and confirm at Gate 1)
 inventory_errors:
-  IOCG_Input_Data.gdb::OGR_vector_listing: 'Expected OGR vector listing error (D:\13.my-startups\GeoMineAI\data\raw\130587_00_1\TISA_IOCG_Prospectivity\IOCG_Input_Data.gdb:
+  IOCG_Input_Data.gdb::OGR_vector_listing: 'Expected OGR vector listing error (IOCG_Input_Data.gdb:
     Permission denied). IOCG_Input_Data.gdb is raster-only (32 ESRI rasters, confirmed
     by Metadata Statement180920.docx and IOCG_Input_Data.zip); IOCG_Prospectivity.gdb''s
     only vector layer (TISA_Investigation_Area) uses .cdf compression and is read
     from IOCG_Prospectivity.zip.'
-  IOCG_Prospectivity.gdb::OGR_vector_listing: 'Expected OGR vector listing error (D:\13.my-startups\GeoMineAI\data\raw\130587_00_1\TISA_IOCG_Prospectivity\IOCG_Prospectivity.gdb:
+  IOCG_Prospectivity.gdb::OGR_vector_listing: 'Expected OGR vector listing error (IOCG_Prospectivity.gdb:
     Permission denied). IOCG_Input_Data.gdb is raster-only (32 ESRI rasters, confirmed
     by Metadata Statement180920.docx and IOCG_Input_Data.zip); IOCG_Prospectivity.gdb''s
     only vector layer (TISA_Investigation_Area) uses .cdf compression and is read
