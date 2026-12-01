@@ -122,6 +122,14 @@ jobs:
           # Ensure .env exists (compose reads it for runtime vars)
           touch .env
 
+          if [ -z "${ECR_REGISTRY}" ]; then
+            echo "Error: ECR_REGISTRY is empty."
+            exit 1
+          fi
+
+          # Clear any stale Docker Hub credentials so public images (caddy:2-alpine) pull cleanly
+          docker logout >/dev/null 2>&1 || true
+
           # Login to ECR using EC2 instance role
           aws ecr get-login-password --region "${AWS_REGION}" \
             | docker login --username AWS --password-stdin "${ECR_REGISTRY}"
