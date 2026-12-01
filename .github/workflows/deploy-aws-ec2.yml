@@ -50,8 +50,6 @@ jobs:
     name: Build & Push to ECR
     needs: verify
     runs-on: ubuntu-latest
-    outputs:
-      ecr_registry: ${{ steps.login-ecr.outputs.registry }}
     steps:
       - uses: actions/checkout@v4
 
@@ -88,11 +86,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AWS_REGION: ${{ vars.AWS_REGION || secrets.AWS_REGION }}
-      ECR_REGISTRY: ${{ needs.build-and-push.outputs.ecr_registry }}
       ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY || secrets.ECR_REPOSITORY }}
       ARTIFACTS_S3_BUCKET: ${{ vars.ARTIFACTS_S3_BUCKET || secrets.ARTIFACTS_S3_BUCKET }}
       IMAGE_TAG: ${{ github.sha }}
-      SYNC_ARTIFACTS: ${{ inputs.sync_artifacts != false && 'true' || 'false' }}
+      SYNC_ARTIFACTS: ${{ github.event_name == 'push' || inputs.sync_artifacts == true }}
     steps:
       - uses: actions/checkout@v4
 
@@ -122,24 +119,22 @@ jobs:
           # Ensure .env exists (compose reads it for runtime vars)
           touch .env
 
-          if [ -z "${ECR_REGISTRY}" ]; then
-            echo "Error: ECR_REGISTRY is empty."
-            exit 1
-          fi
+          AWS_ACCOUNT_ID=\$(aws sts get-caller-identity --query Account --output text)
+          ECR_REGISTRY="\${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 
           # Clear any stale Docker Hub credentials so public images (caddy:2-alpine) pull cleanly
           docker logout >/dev/null 2>&1 || true
 
           # Login to ECR using EC2 instance role
           aws ecr get-login-password --region "${AWS_REGION}" \
-            | docker login --username AWS --password-stdin "${ECR_REGISTRY}"
+            | docker login --username AWS --password-stdin "\${ECR_REGISTRY}"
 
           # Sync artifacts from S3 if configured
           if [ "${SYNC_ARTIFACTS}" = "true" ] && [ -n "${ARTIFACTS_S3_BUCKET}" ]; then
             aws s3 sync "s3://${ARTIFACTS_S3_BUCKET}" /opt/geomine/artifacts --delete
           fi
 
-          export ECR_REGISTRY="${ECR_REGISTRY}"
+          export ECR_REGISTRY="\${ECR_REGISTRY}"
           export ECR_REPOSITORY="${ECR_REPOSITORY}"
           export IMAGE_TAG="${IMAGE_TAG}"
 
