@@ -116,6 +116,7 @@ describe("GeoMine Web", () => {
       />
     );
     expect(screen.getByText(/Low data coverage/i)).toBeInTheDocument();
+    expect(screen.getByText("Percentile 76.1")).toBeInTheDocument();
     expect(screen.getByText("Source")).toBeInTheDocument();
     expect(screen.getByText("Present: geophysics")).toBeInTheDocument();
     expect(screen.getByText("Silent: geology_mapping")).toBeInTheDocument();
@@ -217,6 +218,9 @@ describe("GeoMine Web", () => {
     );
     await user.click(screen.getByRole("radio", { name: "LogReg" }));
     expect(onSelect).toHaveBeenCalledWith("logreg");
+    expect(
+      screen.getByText("Some inputs are coarse regional models, so large squares are expected.")
+    ).toBeInTheDocument();
   });
 
   it("shows API hint for swapped coordinates in CoordinateForm", () => {

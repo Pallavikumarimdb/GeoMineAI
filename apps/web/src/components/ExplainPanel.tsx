@@ -5,6 +5,7 @@ import { ErrorState } from "./ErrorState";
 interface ExplainPanelProps {
   data: ExplainResponse | null;
   model: "baseline" | "logreg";
+  activeLayerName?: string;
   onChangeModel: (m: "baseline" | "logreg") => void;
   loading: boolean;
   error: { message: string; hint?: string } | null;
@@ -34,17 +35,12 @@ const CONFIDENCE_COLOR: Record<ExplainResponse["confidence"], string> = {
 const cleanSignalText = (text: string) =>
   text.replace(/\s*\([^()]*[+-]\d+(?:\.\d+)?\)\s*$/, "").trim();
 
-const ordinalPercentile = (value: number) => {
-  const whole = Math.floor(value);
-  const mod100 = whole % 100;
-  const suffix =
-    mod100 >= 11 && mod100 <= 13 ? "th" : (["th", "st", "nd", "rd"][whole % 10] ?? "th");
-  return `${value.toFixed(1)}${suffix} percentile`;
-};
+const formatPercentile = (value: number) => `Percentile ${value.toFixed(1)}`;
 
 export const ExplainPanel: React.FC<ExplainPanelProps> = ({
   data,
   model,
+  activeLayerName,
   onChangeModel,
   loading,
   error,
@@ -63,11 +59,18 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
       <div className="panel-title-row">
         <div className="section-head">
           <div className="icon-badge amber" aria-hidden="true">
-            ✦
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="8" />
+              <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+            </svg>
           </div>
           <div>
             <h2>Cell Explanation</h2>
-            <span className="section-sub">Mineral-system breakdown</span>
+            <span className="section-sub">
+              {activeLayerName && activeLayerName !== model
+                ? `Explain: ${model} · Map: ${activeLayerName}`
+                : "Mineral-system breakdown"}
+            </span>
           </div>
         </div>
         <div className="segmented" role="group" aria-label="Model selector">
@@ -120,7 +123,7 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
               <span className="score-label">Prospectivity score</span>
             </div>
             <div className="score-side">
-              <div className="pct-badge">{ordinalPercentile(data.percentile)}</div>
+              <div className="pct-badge">{formatPercentile(data.percentile)}</div>
               <div className="score-meta">
                 {data.model} · {data.model_role}
               </div>
@@ -283,7 +286,7 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
                 <thead>
                   <tr>
                     <th>Map</th>
-                    <th>GA %ile</th>
+                    <th>GA Rank</th>
                     <th>Diff</th>
                     <th>Largest gap</th>
                   </tr>
@@ -292,7 +295,7 @@ export const ExplainPanel: React.FC<ExplainPanelProps> = ({
                   {Object.entries(data.comparison).map(([k, v]) => (
                     <tr key={k}>
                       <td>{k}</td>
-                      <td>{v.percentile.toFixed(1)}%</td>
+                      <td>{formatPercentile(v.percentile)}</td>
                       <td
                         style={{
                           color:

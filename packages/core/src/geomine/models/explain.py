@@ -157,7 +157,11 @@ def build_explain_baseline(
 ) -> pd.DataFrame:
     """Build per-cell explanations for the transparent geometric-mean baseline.
 
-    Guarantee: sum(ln_contrib_<comp>) == ln(score / 100.0) within 1e-9.
+    Guarantees (within 1e-9):
+      - sum(ln_contrib_<comp>) == ln(score / 100.0)
+      - floor_k = w_k * ln(eps), gain_k = ln_contrib_k - floor_k >= 0
+      - fam_gain = (value / sum(component family values)) * gain_k (0 if sum == 0 or value == 0)
+      - ln(score / 100.0) == ln(eps) + sum(fam_gain)
     """
     valid_mask = grid_df["in_study_area"].to_numpy()
     vf = features_df[valid_mask].reset_index(drop=True)
@@ -174,9 +178,11 @@ def build_explain_baseline(
         "cell_id": vf["cell_id"].to_numpy(),
         "score": scores,
         "percentile": percentiles,
+        "floor_log_term": np.full(len(vf), float(np.log(eps)), dtype=np.float64),
     }
 
-    comp_ln_contribs: dict[str, np.ndarray] = {}
+    comp_scores: dict[str, np.ndarray] = {}
+    comp_gains: dict[str, np.ndarray] = {}
     for comp, fam_list in COMPONENT_FAMILIES.items():
         present = [f for f in fam_list if f in vf.columns]
         with warnings.catch_warnings():
@@ -185,49 +191,75 @@ def build_explain_baseline(
         comp_mean = np.where(np.isnan(comp_mean), 0.0, comp_mean)
         floored = np.maximum(comp_mean, eps)
         out[f"comp_{comp}"] = floored
+        comp_scores[comp] = floored
         ln_c = weights[comp] * np.log(floored)
+        floor_k = weights[comp] * np.log(eps)
+        gain_k = np.maximum(ln_c - floor_k, 0.0)
         out[f"ln_contrib_{comp}"] = ln_c
-        comp_ln_contribs[comp] = ln_c
+        out[f"gain_{comp}"] = gain_k
+        comp_gains[comp] = gain_k
 
-    # Per-family raw values & exact proportional allocation of component log-contribution
+    # Per-family raw values & non-negative gain attribution above floor
     all_fams = [s.family for s in FAMILY_REGISTRY if s.family in vf.columns]
-    fam_alloc: dict[str, np.ndarray] = {}
+    fam_vals_dict: dict[str, np.ndarray] = {}
+    fam_gains_dict: dict[str, np.ndarray] = {}
     for comp, fam_list in COMPONENT_FAMILIES.items():
         present = [f for f in fam_list if f in vf.columns]
-        raw_mat = vf[present].fillna(0.0).to_numpy(dtype=np.float64)
+        raw_mat = np.maximum(vf[present].fillna(0.0).to_numpy(dtype=np.float64), 0.0)
         row_sum = raw_mat.sum(axis=1, keepdims=True)
-        shares = np.where(
-            row_sum > 0, raw_mat / np.where(row_sum > 0, row_sum, 1.0), 1.0 / len(present)
-        )
-        alloc_mat = shares * comp_ln_contribs[comp][:, None]
+        shares = np.where(row_sum > 0, raw_mat / np.where(row_sum > 0, row_sum, 1.0), 0.0)
+        gain_mat = shares * comp_gains[comp][:, None]
         for j, fam in enumerate(present):
             out[f"fam_{fam}"] = vf[fam].to_numpy(dtype=np.float64)
-            out[f"contrib_{fam}"] = alloc_mat[:, j]
-            fam_alloc[fam] = alloc_mat[:, j]
+            out[f"contrib_{fam}"] = gain_mat[:, j]
+            out[f"lift_{fam}"] = gain_mat[:, j]
+            fam_vals_dict[fam] = raw_mat[:, j]
+            fam_gains_dict[fam] = gain_mat[:, j]
 
-    # Lift = contrib - median(contrib) across valid study-area cells
-    contrib_mat = np.column_stack([fam_alloc[f] for f in all_fams])
-    med_contrib = np.median(contrib_mat, axis=0, keepdims=True)
-    lift_mat = contrib_mat - med_contrib
-    for j, fam in enumerate(all_fams):
-        out[f"lift_{fam}"] = lift_mat[:, j]
+    val_mat = np.column_stack([fam_vals_dict[f] for f in all_fams])
+    gain_mat_all = np.column_stack([fam_gains_dict[f] for f in all_fams])
+    comp_names = list(COMPONENT_FAMILIES.keys())
+    comp_mat = np.column_stack([comp_scores[c] for c in comp_names])
 
     top3_list: list[str] = []
     limit3_list: list[str] = []
     for i in range(len(vf)):
-        row_lift = lift_mat[i]
-        pos_idx = [j for j in np.argsort(row_lift)[::-1] if row_lift[j] > 1e-6][:3]
-        neg_idx = [j for j in np.argsort(row_lift) if row_lift[j] < -1e-6][:3]
+        row_val = val_mat[i]
+        row_gain = gain_mat_all[i]
+        active_idx = [
+            j for j in np.argsort(row_gain)[::-1] if row_val[j] > 0.0 and row_gain[j] > 1e-12
+        ][:3]
         drivers = [
-            f"{all_fams[j]} ({FAMILY_LABELS.get(all_fams[j], all_fams[j])}, {row_lift[j]:+.3f})"
-            for j in pos_idx
+            f"{all_fams[j]} ({FAMILY_LABELS.get(all_fams[j], all_fams[j])}, {row_gain[j]:+.3f})"
+            for j in active_idx
         ]
-        limits = [
-            f"{all_fams[j]} ({FAMILY_LABELS.get(all_fams[j], all_fams[j])}, {row_lift[j]:+.3f})"
-            for j in neg_idx
-        ]
-        top3_list.append("; ".join(drivers) if drivers else "No above-median drivers")
-        limit3_list.append("; ".join(limits) if limits else "No below-median limiting factors")
+        if not drivers:
+            top3_list.append("No active drivers (all families have value 0)")
+        elif len(drivers) < 3:
+            top3_list.append(
+                f"{'; '.join(drivers)} (only {len(drivers)} active "
+                f"{'family' if len(drivers) == 1 else 'families'} with value > 0)"
+            )
+        else:
+            top3_list.append("; ".join(drivers))
+
+        # Limiting factors: lowest-scoring components listed with their silent families (value 0)
+        comp_order = np.argsort(comp_mat[i])
+        limit_parts: list[str] = []
+        for ck in comp_order:
+            cname = comp_names[ck]
+            cscore = float(comp_mat[i, ck])
+            silent_fams = [
+                f
+                for f in COMPONENT_FAMILIES[cname]
+                if f in fam_vals_dict and fam_vals_dict[f][i] <= 0.0
+            ]
+            if silent_fams and cscore < 1.0:
+                fam_desc = ", ".join(f"{f} ({FAMILY_LABELS.get(f, f)})" for f in silent_fams)
+                limit_parts.append(f"{cname} ({cscore:.2f}): silent {fam_desc}")
+                if len(limit_parts) >= 2:
+                    break
+        limit3_list.append("; ".join(limit_parts) if limit_parts else "No silent limiting factors")
 
     out["top_3_drivers"] = top3_list
     out["limiting_factors"] = limit3_list
@@ -376,15 +408,21 @@ def write_meta_json(
         cv_summary = pd.read_parquet(cv_path).to_dict(orient="records")
 
     validation: dict[str, Any] = {}
+    n_pos_blocks = int(
+        valid_df.merge(labels_df[["cell_id", "label"]], on="cell_id", how="left")
+        .loc[lambda d: d["label"].fillna(0) > 0, "block_id"]
+        .nunique()
+    )
     if cv_path.exists():
         s_df = pd.read_parquet(cv_path)
         pooled_models = _format_val_rows(s_df)
         bl_row = next((m for m in pooled_models if m["model"] == "baseline"), pooled_models[0])
+        n_pos_blocks = int(s_df["n_pos_blocks"].iloc[0])
         validation["headline"] = {
             "primary_model": "baseline",
             "scheme": "5-fold stratified 100 km spatial block CV (pooled within-fold ranks)",
             "n_deposits": int(s_df["n_deposits"].iloc[0]),
-            "n_blocks": int(s_df["n_pos_blocks"].iloc[0]),
+            "n_blocks": n_pos_blocks,
             "auc": bl_row["auc"],
             "auc_block_ci": bl_row["auc_block_ci"],
             "capture_5": bl_row["capture_5"],
@@ -394,13 +432,14 @@ def write_meta_json(
             "capture_20": bl_row["capture_20"],
             "capture_20_block_ci": bl_row["capture_20_block_ci"],
             "caveat": (
-                "Indicative only: 25 positive cells in 8 spatial blocks across 2 districts; "
-                "top models' 95% block-bootstrap CIs overlap."
+                f"Indicative only: {int(s_df['n_deposits'].iloc[0])} positive cells in "
+                f"{n_pos_blocks} spatial blocks across 2 districts; "
+                "the top two models' 95% block-bootstrap CIs overlap."
             ),
         }
         validation["pooled"] = {
             "n_deposits": int(s_df["n_deposits"].iloc[0]),
-            "n_blocks": int(s_df["n_pos_blocks"].iloc[0]),
+            "n_blocks": n_pos_blocks,
             "models": pooled_models,
         }
     buf_path = art_dir / "cv_buffered.parquet"
@@ -435,6 +474,15 @@ def write_meta_json(
         [float(valid_df["lat"].max()), float(valid_df["lon"].max())],
     ]
 
+    dcoef_path = art_dir / "lr_district_coefficients.parquet"
+    if dcoef_path.exists():
+        dc_df = pd.read_parquet(dcoef_path)
+        n_flips = int(dc_df["sign_flip_tc_vs_mt_isa"].sum())
+        n_lr_fams = len(dc_df)
+        flip_note = f"{n_flips}/{n_lr_fams}"
+    else:
+        flip_note = "many"
+
     meta = {
         "profile": cfg.grid.active_profile,
         "cell_size_m": cfg.grid.cell_size_m,
@@ -468,9 +516,10 @@ def write_meta_json(
         "limitations": [
             "Positive-unlabelled problem: unlabelled cells include barren ground and "
             "undiscovered deposits.",
-            "Only 25 positive cells in 8 spatial blocks across 2 districts; top models' "
-            "95% CIs overlap.",
-            "LR does not transfer across districts (7/14 no_high_risk coefficients flip sign).",
+            f"Only {n_pos} positive cells in {n_pos_blocks} spatial blocks across 2 districts; "
+            "the top two models' 95% block-bootstrap CIs overlap.",
+            f"LR does not transfer across districts ({flip_note} no_high_risk coefficients "
+            "flip sign).",
             "Baseline inputs are GA criterion layers that may embed prior geological knowledge.",
         ],
         "artifacts": artifacts,

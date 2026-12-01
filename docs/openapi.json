@@ -918,6 +918,17 @@
             ],
             "title": "Component Log Terms"
           },
+          "floor_log_term": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Log Term"
+          },
           "intercept": {
             "anyOf": [
               {
@@ -942,7 +953,7 @@
           "families"
         ],
         "title": "ContributionsBlock",
-        "description": "Component-level log terms (if baseline) and per-family contributions."
+        "description": "Component-level log terms + floor (if baseline) and per-family contributions.\n\nBaseline identity: `ln(score / 100) = floor_log_term + sum(family gains)`."
       },
       "CoverageBlock": {
         "properties": {
@@ -1022,7 +1033,7 @@
           "contribution"
         ],
         "title": "DriverItem",
-        "description": "A single feature-family driver or limiting factor measured by lift vs regional median."
+        "description": "A feature-family driver or limiting factor.\n\nFor baseline: `lift` and `contribution` equal the non-negative family log-score gain\nabove the floor `w_k * ln(eps)` (zero when family value is 0). Limiting factors list\nsilent families (value 0) in the lowest-scoring components.\nFor logreg: `lift` is logit contribution relative to the regional median."
       },
       "ExplainResponse": {
         "properties": {
@@ -1209,7 +1220,7 @@
           "lift"
         ],
         "title": "FamilyContribution",
-        "description": "Family-level contribution (allocated log term for baseline; logit term for LR)."
+        "description": "Family-level attribution (log-score gain above floor for baseline; logit term for LR)."
       },
       "GAComparisonItem": {
         "properties": {
@@ -1380,6 +1391,20 @@
           "legend": {
             "type": "string",
             "title": "Legend"
+          },
+          "palette": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Palette"
           },
           "width": {
             "type": "integer",
@@ -1786,6 +1811,30 @@
             "type": "string",
             "title": "Reason"
           },
+          "components": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComponentScores"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence_bases_present": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Bases Present"
+          },
           "nearest_known_deposit": {
             "anyOf": [
               {
@@ -1952,7 +2001,7 @@
           "text"
         ],
         "title": "TopContributor",
-        "description": "The single feature family with the largest positive (or least negative) lift."
+        "description": "The active feature family with the largest positive gain (or lift for logreg)."
       },
       "ValidationError": {
         "properties": {

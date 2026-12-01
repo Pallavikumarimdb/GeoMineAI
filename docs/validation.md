@@ -2,15 +2,16 @@
 
 ## 1. Pooled Spatial Block CV Summary (Headline)
 
-Evaluated on pooled within-fold percentile ranks across 5 `100 km` spatial blocks (`n = 25` positive cells in `8` positive blocks, `2000` bootstrap resamples). Folds are stratified by positive count per block, which uses deposit labels for fold assignment only (never for features, scaling, imputation, or model fitting).
+Evaluated on pooled within-fold percentile ranks across 5 `100 km` spatial blocks (`n = 25` positive cells in `8` positive blocks, `2000` bootstrap resamples). Stratified fold assignment spreads adjacent positive blocks across folds (using deposit labels for fold assignment only, never for features, scaling, imputation, or model fitting).
 
 Both **deposit-level** and **block-level cluster** bootstrap 95% CIs are reported below. **Block-level CIs are the more honest uncertainty estimate** because deposits within the same `100 km` block are spatially clustered (effective sample size is 8 blocks, not 25 independent deposits).
 
-**CI overlap note**: All top models' 95% deposit-bootstrap AUC CIs overlap (e.g. `no_high_risk` [0.905, 0.957] vs `baseline` [0.822, 0.957]); no winner is declared.
+**CI overlap note**: The top two models' 95% deposit-bootstrap AUC CIs overlap (`no_high_risk` [0.905, 0.957] vs `baseline` [0.822, 0.957]); no winner is declared.
 
 **Disclosures**:
-- The `no_high_risk` ablation was selected as primary *after* observing spatial CV results (specifically Fold 4 overfitting on `all_families`).
-- GA's `IOCG_C` shares direct input layers (`D3`, `S6`) with our features.
+- The `no_high_risk` ablation was chosen as the headline regression variant *after* observing spatial CV results (specifically Fold 4 overfitting on `all_families`).
+- Regularisation `C` was left at the scikit-learn default (`C = 1.0`); combined with `class_weight='balanced'` on ~193,000 cells, L2 regularisation is effectively negligible.
+- GA's `IOCG_C` shares direct input layers (`D3`, `S6`) with our features. Comparator tag `GA-2020` is verified against `Metadata Statement180920.docx` in GA eCat `130587` (Murr et al., copyright 2019, last revision `18/09/2020`).
 - Equal baseline weights (`0.25` each) were set in `config/baseline_weights.yaml` before any evaluation (initial scaffold commit `d022ea8`).
 
 | Model | AUC | Deposit 95% CI | Block 95% CI | Cap@5% [Block CI] | Cap@10% [Block CI] | Cap@20% [Block CI] |
@@ -24,9 +25,11 @@ Both **deposit-level** and **block-level cluster** bootstrap 95% CIs are reporte
 
 ## 2. Repeat-to-Repeat Variation (3 Block-Assignment Seeds: 42, 123, 456)
 
+Note: The 3 repeats vary little because stratified fold assignment spreads adjacent positive blocks across folds and the largest positive blocks (8 and 3 positive cells) remain fixed in folds 0 and 3.
+
 | Model | Rep 0 AUC | Rep 1 AUC | Rep 2 AUC | Rep 0 Cap@10% | Rep 1 Cap@10% | Rep 2 Cap@10% |
 |---|---:|---:|---:|---:|---:|---:|
-| `all_families` | 0.894 | 0.877 | 0.871 | 76.0% | 76.0% | 76.0% |
+| `all_families` | 0.894 | 0.877 | 0.872 | 76.0% | 76.0% | 76.0% |
 | `baseline` | 0.898 | 0.899 | 0.901 | 80.0% | 72.0% | 60.0% |
 | `ga_comprehensive` | 0.875 | 0.881 | 0.880 | 60.0% | 56.0% | 52.0% |
 | `ga_consistent` | 0.779 | 0.793 | 0.807 | 36.0% | 36.0% | 36.0% |
@@ -39,7 +42,7 @@ Both **deposit-level** and **block-level cluster** bootstrap 95% CIs are reporte
 |---|---:|---:|---:|
 | `all_families` | 72,581 | 694 | 0.36% |
 | `no_high_risk` | 71,280 | 694 | 0.36% |
-| `low_risk_only` | 28,797 | 694 | 0.36% |
+| `low_risk_only` | 28,796 | 694 | 0.36% |
 | `baseline` | 69,186 | 818 | 0.42% |
 | `ga_comprehensive` | 77,675 | 694 | 0.36% |
 | `ga_consistent` | 44,258 | 694 | 0.36% |
@@ -51,7 +54,7 @@ Random cell-level splitting leaks spatially autocorrelated neighbours:
 | Model | Random-CV AUC [95% CI] | Random Cap@5% | Random Cap@10% | Random Cap@20% |
 |---|---:|---:|---:|---:|
 | `no_high_risk` | 0.941 [0.911, 0.965] | 64.0% | 80.0% | 92.0% |
-| `all_families` | 0.897 [0.816, 0.969] | 68.0% | 80.0% | 88.0% |
+| `all_families` | 0.898 [0.816, 0.969] | 68.0% | 80.0% | 88.0% |
 
 ## 5. Per-Fold Diagnostics (Repeat 0)
 
@@ -90,9 +93,9 @@ Random cell-level splitting leaks spatially autocorrelated neighbours:
 
 ## 6. Failure Analysis (Positives Ranking in Bottom 50%)
 
-Total positive deposits ranking below the 50th percentile under `baseline` or `no_high_risk` LR: **1**.
+Total positive deposits ranking below the 50th percentile under `baseline` or `no_high_risk` LR (in-sample): **1**.
 
-| Deposit | Type | District | Cell ID | Block | Baseline %ile | LR %ile | Coverage | Active Families |
+| Deposit | Type | District | Cell ID | Block | Baseline %ile | LR (in-sample) %ile | Coverage | Active Families |
 |---|---|---|---|---|---:|---:|---|---|
 | Kalman | Ernest Henry-type copper-gold | Mount Isa / Cloncurry | `c_392_371` | `b_8_-23` | 29.4% | 94.3% | `geophysics|crustal_model` | S6=1.00, D3=0.32, P3=0.45 |
 
@@ -143,7 +146,7 @@ Train on Tennant Creek (`lon < 137`, 15 positives) -> test Cloncurry-Mount Isa (
 | District | Model | n_dep | AUC [Indicative Block CI: 4 blocks] | Cap@5% | Cap@10% | Cap@20% |
 |---|---|---:|---:|---:|---:|---:|
 | Tennant Creek | `all_families` | 15 | 0.879 [0.508, 0.991] | 80.0% | 80.0% | 80.0% |
-| Cloncurry-Mount Isa | `all_families` | 10 | 0.936 [0.898, 0.964] | 40.0% | 70.0% | 100.0% |
+| Cloncurry-Mount Isa | `all_families` | 10 | 0.936 [0.898, 0.963] | 40.0% | 70.0% | 100.0% |
 | Tennant Creek | `no_high_risk` | 15 | 0.937 [0.843, 0.969] | 60.0% | 73.3% | 93.3% |
 | Cloncurry-Mount Isa | `no_high_risk` | 10 | 0.932 [0.899, 0.961] | 40.0% | 60.0% | 100.0% |
 | Tennant Creek | `low_risk_only` | 15 | 0.618 [0.547, 0.727] | 0.0% | 0.0% | 0.0% |
@@ -202,4 +205,22 @@ Comparing standardized logistic-regression weights fitted on Tennant Creek only,
 
 ## 12. What 25 Positives in 2 Districts Can and Cannot Support
 
-With only 25 positive grid cells concentrated in 8 spatial blocks across two mineralised districts (Tennant Creek and Cloncurry-Mount Isa), this prototype can test whether broad mineral-system proxies rank known IOCG districts above the regional background and can expose obvious overfitting (such as `all_families` collapsing on sparse alteration layers in Fold 4). It **cannot** reliably distinguish small AUC differences between top-performing models (all top 95% block-bootstrap CIs overlap), cannot support fine-grained feature selection or hyperparameter tuning, and cannot guarantee transferability to greenfield areas outside these two well-mapped districts—especially because unlabelled cells include both true barren ground and undiscovered deposits.
+With only 25 positive grid cells concentrated in 8 spatial blocks across two mineralised districts (Tennant Creek and Cloncurry-Mount Isa), this prototype can test whether broad mineral-system proxies rank known IOCG districts above the regional background and can expose obvious overfitting (such as `all_families` collapsing on sparse alteration layers in Fold 4). It **cannot** reliably distinguish small AUC differences between top-performing models (the top two models' 95% deposit-bootstrap and block-bootstrap CIs overlap), cannot support fine-grained feature selection or hyperparameter tuning, and cannot guarantee transferability to greenfield areas outside these two well-mapped districts—especially because unlabelled cells include both true barren ground and undiscovered deposits.
+
+## 13. Target Sensitivity to High-Risk Families
+
+- **Top 5% cell overlap** (`baseline_all_18` vs `baseline_no_high_risk`, excluding `S4, S5, T1a, T3`): **8,015 / 9,628** (**83.2%**).
+- **Current top 10 targets with `T1a`, `T3`, `S4`, or `S5` in top-3 drivers**: **0 / 10**.
+
+| Rank | Cell ID | Top-3 Drivers | High-Risk in Top-3? | Pct (`all_18`) | Pct (`no_high_risk`) |
+|---:|---|---|---|---:|---:|
+| 1 | `c_317_108` | D2, D1, D3 | no | 100.00 | 100.00 (-0.00) |
+| 2 | `c_284_62` | D2, D1, P1 | no | 100.00 | 100.00 (+0.00) |
+| 3 | `c_313_60` | D2, D1, P1 | no | 100.00 | 99.93 (-0.07) |
+| 4 | `c_319_81` | D2, D1, P1 | no | 99.99 | 99.65 (-0.34) |
+| 5 | `c_289_89` | P2, D2, D1 | no | 99.96 | 99.47 (-0.49) |
+| 6 | `c_341_118` | P1, D2, D1 | no | 99.95 | 99.89 (-0.05) |
+| 7 | `c_334_101` | P1, D2, D1 | no | 99.93 | 95.12 (-4.81) |
+| 8 | `c_281_74` | T1c, D2, D1 | no | 99.92 | 99.88 (-0.04) |
+| 9 | `c_283_49` | D2, D1, P1 | no | 99.90 | 99.66 (-0.25) |
+| 10 | `c_322_125` | T1c, D2, D1 | no | 99.89 | 99.99 (+0.11) |

@@ -137,15 +137,18 @@ def build_ci_artifacts(art_dir: Path) -> None:
         "cell_id": cell_ids,
         "score": bl_score,
         "percentile": pd.Series(bl_score).rank(pct=True).to_numpy() * 100.0,
+        "floor_log_term": np.full(n, float(np.log(0.05)), dtype=np.float64),
         **{f"comp_{c}": comp_vals[c] for c in COMPONENT_FAMILIES},
         **{f"ln_contrib_{c}": ln_contribs[c] for c in COMPONENT_FAMILIES},
     }
+    floor_k = 0.25 * float(np.log(0.05))
     for c, fams in COMPONENT_FAMILIES.items():
-        share = ln_contribs[c] / len(fams)
+        gain_k = np.maximum(ln_contribs[c] - floor_k, 0.0)
+        share = gain_k / len(fams)
         for f in fams:
             exp_bl[f"fam_{f}"] = comp_vals[c]
             exp_bl[f"contrib_{f}"] = share
-            exp_bl[f"lift_{f}"] = share - np.median(share)
+            exp_bl[f"lift_{f}"] = share
     exp_bl["top_3_drivers"] = ["S1 (Evaporite-bearing rocks, +0.010)"] * n
     exp_bl["limiting_factors"] = ["P1 (Mapped faults, -0.010)"] * n
     exp_bl["coverage_flag"] = ["geology_mapping|geophysics|crustal_model"] * n

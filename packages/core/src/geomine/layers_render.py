@@ -17,13 +17,32 @@ import matplotlib.image
 import numpy as np
 import pandas as pd
 from affine import Affine
+from matplotlib.colors import LinearSegmentedColormap
 from pyproj import Transformer
 from rasterio.features import shapes
 from rasterio.warp import Resampling, calculate_default_transform, reproject
 
 from geomine.config import load_config
 
-LEGEND_TEXT = "percentile within study area: a relative ranking, not a probability"
+# Single source of truth for the colour-blind-safe sequential palette (Viridis-like).
+# Low end (#440154, dark violet) = Percentile 0; High end (#fde725, bright yellow) = Percentile 100.
+PALETTE_STOPS: list[str] = [
+    "#440154",
+    "#482878",
+    "#3e4989",
+    "#31688e",
+    "#26828e",
+    "#1f9e89",
+    "#35b779",
+    "#6ece58",
+    "#fde725",
+]
+VIRIDIS_CMAP = LinearSegmentedColormap.from_list("geomine_viridis", PALETTE_STOPS, N=256)
+
+LEGEND_TEXT = (
+    "Dark violet = low percentile; bright yellow = high percentile. "
+    "Percentile within study area: a relative ranking, not a probability."
+)
 
 LAYER_SPECS: list[tuple[str, str, str]] = [
     ("baseline", "Baseline Prospectivity", "Weighted geometric mean of 4 components"),
@@ -57,11 +76,10 @@ def _percentile_grid(
 
 
 def _render_png(arr_3857: np.ndarray, out_png: Path) -> None:
-    """Render a [0, 1] 2-D array (NaN -> transparent) to RGBA PNG."""
-    cmap = matplotlib.colormaps["YlOrRd"]
+    """Render a [0, 1] 2-D array (NaN -> transparent) to RGBA PNG using VIRIDIS_CMAP."""
     valid = np.isfinite(arr_3857)
     norm = np.where(valid, np.clip(arr_3857, 0.0, 1.0), 0.0)
-    rgba = (cmap(norm) * 255).astype(np.uint8)
+    rgba = (VIRIDIS_CMAP(norm) * 255).astype(np.uint8)
     rgba[~valid, 3] = 0
     rgba[valid, 3] = 215
     matplotlib.image.imsave(out_png, rgba)
@@ -159,6 +177,7 @@ def run_layers(profile: str | None = None) -> Path:
                 "bounds": bounds,
                 "bounds_3857": bounds_3857,
                 "legend": LEGEND_TEXT,
+                "palette": PALETTE_STOPS,
                 "width": dst_w,
                 "height": dst_h,
             }

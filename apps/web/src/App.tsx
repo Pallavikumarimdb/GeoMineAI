@@ -289,8 +289,21 @@ export const App: React.FC = () => {
 
   const handleModelSwitch = (nextModel: "baseline" | "logreg") => {
     setModel(nextModel);
+    if (activeLayerName === "baseline" || activeLayerName === "logreg") {
+      setActiveLayerName(nextModel);
+    }
     if (selectedCoord) {
       void inspectLocation(selectedCoord.lat, selectedCoord.lon, nextModel);
+    }
+  };
+
+  const handleSelectLayer = (name: string) => {
+    setActiveLayerName(name);
+    if (name === "baseline" || name === "logreg") {
+      setModel(name);
+      if (selectedCoord) {
+        void inspectLocation(selectedCoord.lat, selectedCoord.lon, name);
+      }
     }
   };
 
@@ -419,7 +432,7 @@ export const App: React.FC = () => {
           <LayerPanel
             layers={layers}
             activeLayer={activeLayerName}
-            onSelectLayer={setActiveLayerName}
+            onSelectLayer={handleSelectLayer}
             opacity={opacity}
             onChangeOpacity={setOpacity}
             showDeposits={showDeposits}
@@ -526,6 +539,7 @@ export const App: React.FC = () => {
               <ExplainPanel
                 data={explainData}
                 model={model}
+                activeLayerName={activeLayerName}
                 onChangeModel={handleModelSwitch}
                 loading={explainLoading}
                 error={explainError}

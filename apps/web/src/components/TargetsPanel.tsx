@@ -14,6 +14,12 @@ interface TargetsPanelProps {
   onRetry: () => void;
 }
 
+const cleanTargetReason = (text: string) =>
+  text
+    .split("; ")
+    .map((part) => part.replace(/\s*\([^()]*[+-]\d+(?:\.\d+)?\)\s*$/, "").trim())
+    .join(" · ");
+
 export const TargetsPanel: React.FC<TargetsPanelProps> = ({
   data,
   n,
@@ -131,10 +137,33 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
                     <span>{t.district}</span>
                   </span>
                   <span className="target-score">
-                    {t.score.toFixed(1)} · {t.percentile.toFixed(1)}%
+                    {t.score.toFixed(1)} · Percentile {t.percentile.toFixed(1)}
                   </span>
                 </div>
-                <div className="target-reason">{t.reason}</div>
+                <div className="target-reason">{cleanTargetReason(t.reason)}</div>
+                {t.components && (
+                  <div className="target-comp-grid" aria-label="Component scores">
+                    {(
+                      [
+                        ["S", t.components.source, "#22d3ee"],
+                        ["E", t.components.energy, "#f59e0b"],
+                        ["P", t.components.pathway, "#a78bfa"],
+                        ["D", t.components.deposition, "#34d399"],
+                      ] as const
+                    ).map(([abbr, val, clr]) => (
+                      <div key={abbr} className="target-comp-chip">
+                        <span className="target-comp-lbl">{abbr}</span>
+                        <div className="target-comp-track" aria-hidden="true">
+                          <div
+                            className="target-comp-fill"
+                            style={{ width: `${Math.min(100, val * 100)}%`, background: clr }}
+                          />
+                        </div>
+                        <span className="target-comp-val">{val.toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="target-meta">
                   Nearest deposit:{" "}
                   {t.nearest_known_deposit
@@ -142,6 +171,15 @@ export const TargetsPanel: React.FC<TargetsPanelProps> = ({
                     : "N/A"}{" "}
                   · coverage: {t.confidence}
                 </div>
+                {t.evidence_bases_present && t.evidence_bases_present.length > 0 && (
+                  <div className="chip-row" style={{ marginTop: "0.3rem" }}>
+                    {t.evidence_bases_present.map((b) => (
+                      <span key={b} className="chip chip-present">
+                        {b}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </button>
             ))}
           </div>

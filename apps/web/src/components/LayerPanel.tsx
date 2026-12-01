@@ -124,5 +124,15 @@ export const LayerPanel: React.FC<LayerPanelProps> = ({
         28
       </span>
     </label>
+    <p
+      style={{
+        margin: "0.5rem 0 0",
+        fontSize: "0.68rem",
+        color: "var(--text-muted)",
+        lineHeight: 1.4,
+      }}
+    >
+      Some inputs are coarse regional models, so large squares are expected.
+    </p>
   </section>
 );

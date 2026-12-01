@@ -406,13 +406,17 @@ export interface components {
         };
         /**
          * ContributionsBlock
-         * @description Component-level log terms (if baseline) and per-family contributions.
+         * @description Component-level log terms + floor (if baseline) and per-family contributions.
+         *
+         *     Baseline identity: `ln(score / 100) = floor_log_term + sum(family gains)`.
          */
         ContributionsBlock: {
             /** Component Log Terms */
             component_log_terms?: {
                 [key: string]: number;
             } | null;
+            /** Floor Log Term */
+            floor_log_term?: number | null;
             /** Intercept */
             intercept?: number | null;
             /** Families */
@@ -440,7 +444,12 @@ export interface components {
         };
         /**
          * DriverItem
-         * @description A single feature-family driver or limiting factor measured by lift vs regional median.
+         * @description A feature-family driver or limiting factor.
+         *
+         *     For baseline: `lift` and `contribution` equal the non-negative family log-score gain
+         *     above the floor `w_k * ln(eps)` (zero when family value is 0). Limiting factors list
+         *     silent families (value 0) in the lowest-scoring components.
+         *     For logreg: `lift` is logit contribution relative to the regional median.
          */
         DriverItem: {
             /** Text */
@@ -528,7 +537,7 @@ export interface components {
         };
         /**
          * FamilyContribution
-         * @description Family-level contribution (allocated log term for baseline; logit term for LR).
+         * @description Family-level attribution (log-score gain above floor for baseline; logit term for LR).
          */
         FamilyContribution: {
             /** Family */
@@ -617,6 +626,8 @@ export interface components {
             bounds_3857?: number[][] | null;
             /** Legend */
             legend: string;
+            /** Palette */
+            palette?: string[] | null;
             /** Width */
             width: number;
             /** Height */
@@ -777,6 +788,9 @@ export interface components {
             confidence: "high" | "medium" | "low";
             /** Reason */
             reason: string;
+            components?: components["schemas"]["ComponentScores"] | null;
+            /** Evidence Bases Present */
+            evidence_bases_present?: string[] | null;
             nearest_known_deposit: components["schemas"]["NearestDeposit"] | null;
             /** Top Drivers */
             top_drivers: components["schemas"]["DriverItem"][];
@@ -825,7 +839,7 @@ export interface components {
         };
         /**
          * TopContributor
-         * @description The single feature family with the largest positive (or least negative) lift.
+         * @description The active feature family with the largest positive gain (or lift for logreg).
          */
         TopContributor: {
             /** Family */

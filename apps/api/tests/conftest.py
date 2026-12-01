@@ -104,15 +104,18 @@ def build_synthetic_artifacts(art_dir: Path, cfg_dir: Path) -> None:
         "cell_id": valid_ids,
         "score": bl_v,
         "percentile": pd.Series(bl_v).rank(pct=True).to_numpy() * 100.0,
+        "floor_log_term": np.full(n_v, float(np.log(0.05)), dtype=np.float64),
         **{f"comp_{c}": comp_vals[c][in_study] for c in COMPONENT_FAMILIES},
         **{f"ln_contrib_{c}": ln_contribs[c][in_study] for c in COMPONENT_FAMILIES},
     }
+    floor_k = 0.25 * float(np.log(0.05))
     for c, fams in COMPONENT_FAMILIES.items():
-        share = ln_contribs[c][in_study] / len(fams)
+        gain_k = np.maximum(ln_contribs[c][in_study] - floor_k, 0.0)
+        share = gain_k / len(fams)
         for f in fams:
             exp_bl_dict[f"fam_{f}"] = comp_vals[c][in_study]
             exp_bl_dict[f"contrib_{f}"] = share
-            exp_bl_dict[f"lift_{f}"] = share - np.median(share)
+            exp_bl_dict[f"lift_{f}"] = share
     exp_bl_dict["top_3_drivers"] = ["S1 (Evaporite-bearing rocks, +0.010)"] * n_v
     exp_bl_dict["limiting_factors"] = ["P1 (Mapped faults, -0.010)"] * n_v
     exp_bl_dict["coverage_flag"] = ["geology_mapping|geophysics|crustal_model"] * n_v

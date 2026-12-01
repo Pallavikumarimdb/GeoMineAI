@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
@@ -6,6 +6,7 @@ import {
   GeoJSON,
   ImageOverlay,
   MapContainer,
+  Polygon,
   Popup,
   TileLayer,
   useMap,
@@ -80,15 +81,18 @@ const MapEvents: React.FC<{ onMapClick: (lat: number, lon: number) => void }> = 
 
 const PanController: React.FC<{
   bounds: L.LatLngBoundsExpression | null;
+  hasRealBounds: boolean;
   panTarget: { lat: number; lon: number; zoom?: number } | null;
-}> = ({ bounds, panTarget }) => {
+}> = ({ bounds, hasRealBounds, panTarget }) => {
   const map = useMap();
+  const fittedRealRef = useRef(false);
 
   useEffect(() => {
-    if (bounds) {
-      map.fitBounds(bounds, { padding: [8, 8] });
+    if (bounds && (!fittedRealRef.current || hasRealBounds)) {
+      map.fitBounds(bounds, { padding: [10, 10] });
+      if (hasRealBounds) fittedRealRef.current = true;
     }
-  }, [map, bounds]);
+  }, [map, bounds, hasRealBounds]);
 
   useEffect(() => {
     if (panTarget) {
@@ -160,15 +164,36 @@ export const MapView: React.FC<MapViewProps> = ({
     void idbSet("map_basemap", basemap);
   }, [basemap, basemapHydrated]);
 
-  const bounds: L.LatLngBoundsExpression | null = activeLayer
-    ? [
-        [activeLayer.bounds[0][0], activeLayer.bounds[0][1]],
-        [activeLayer.bounds[1][0], activeLayer.bounds[1][1]],
-      ]
-    : [
+  const { bounds, hasRealBounds } = useMemo(() => {
+    if (footprint && footprint.features.length > 0) {
+      const fpBounds = L.geoJSON(footprint).getBounds();
+      if (fpBounds.isValid()) {
+        return {
+          bounds: [
+            [fpBounds.getSouth(), fpBounds.getWest()],
+            [fpBounds.getNorth(), fpBounds.getEast()],
+          ] as L.LatLngBoundsExpression,
+          hasRealBounds: true,
+        };
+      }
+    }
+    if (activeLayer) {
+      return {
+        bounds: [
+          [activeLayer.bounds[0][0], activeLayer.bounds[0][1]],
+          [activeLayer.bounds[1][0], activeLayer.bounds[1][1]],
+        ] as L.LatLngBoundsExpression,
+        hasRealBounds: true,
+      };
+    }
+    return {
+      bounds: [
         [-21.7, 132.79],
         [-14.18, 141.52],
-      ];
+      ] as L.LatLngBoundsExpression,
+      hasRealBounds: false,
+    };
+  }, [footprint, activeLayer]);
 
   const activeBasemap = BASEMAPS[basemap];
 
@@ -253,11 +278,50 @@ export const MapView: React.FC<MapViewProps> = ({
             const props = (feat.properties ?? {}) as Record<string, unknown>;
             const isTC = props.district === "Tennant Creek";
             const color = isTC ? "#38bdf8" : "#10b981";
+            const popupContent = (
+              <Popup>
+                <strong>{String(props.name)}</strong>
+                <div>{String(props.type)}</div>
+                <div>District: {String(props.district)}</div>
+                <div>
+                  Baseline: {String(props.baseline_score)} · Percentile{" "}
+                  {String(props.baseline_percentile)}
+                </div>
+              </Popup>
+            );
+            if (isTC) {
+              return (
+                <CircleMarker
+                  key={`${String(props.name ?? i)}-${i}`}
+                  center={[lat, lon]}
+                  radius={5}
+                  pathOptions={{
+                    className: "deposit-marker",
+                    color: "#07090f",
+                    weight: 1.5,
+                    fillColor: color,
+                    fillOpacity: 0.95,
+                  }}
+                  eventHandlers={{
+                    click: () => onMapClick(lat, lon),
+                  }}
+                >
+                  {popupContent}
+                </CircleMarker>
+              );
+            }
+            const dLat = 0.06;
+            const dLon = 0.065;
+            const diamond: L.LatLngExpression[] = [
+              [lat + dLat, lon],
+              [lat, lon + dLon],
+              [lat - dLat, lon],
+              [lat, lon - dLon],
+            ];
             return (
-              <CircleMarker
+              <Polygon
                 key={`${String(props.name ?? i)}-${i}`}
-                center={[lat, lon]}
-                radius={5}
+                positions={diamond}
                 pathOptions={{
                   className: "deposit-marker",
                   color: "#07090f",
@@ -269,15 +333,8 @@ export const MapView: React.FC<MapViewProps> = ({
                   click: () => onMapClick(lat, lon),
                 }}
               >
-                <Popup>
-                  <strong>{String(props.name)}</strong>
-                  <div>{String(props.type)}</div>
-                  <div>District: {String(props.district)}</div>
-                  <div>
-                    Baseline: {String(props.baseline_score)} ({String(props.baseline_percentile)}%)
-                  </div>
-                </Popup>
-              </CircleMarker>
+                {popupContent}
+              </Polygon>
             );
           })}
 
@@ -290,7 +347,7 @@ export const MapView: React.FC<MapViewProps> = ({
         )}
 
         <MapEvents onMapClick={onMapClick} />
-        <PanController bounds={bounds} panTarget={panTarget} />
+        <PanController bounds={bounds} hasRealBounds={hasRealBounds} panTarget={panTarget} />
       </MapContainer>
 
       <div className="map-coord-pill" aria-label="Selected coordinates">

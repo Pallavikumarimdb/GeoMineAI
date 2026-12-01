@@ -64,9 +64,27 @@ def test_cell_and_explain_contracts_and_additivity(synthetic_client: TestClient)
     comp_sum = sum(edata["contributions"]["component_log_terms"].values())
     assert abs(comp_sum - math.log(edata["score"] / 100.0)) < 0.01
 
-    # Family allocations sum to ln(score/100)
+    # Family gains + floor_log_term sum to ln(score/100)
     fam_sum = sum(f["contribution"] for f in edata["contributions"]["families"])
-    assert abs(fam_sum - math.log(edata["score"] / 100.0)) < 0.01
+    floor_term = edata["contributions"]["floor_log_term"]
+    assert abs(floor_term + fam_sum - math.log(edata["score"] / 100.0)) < 0.01
+
+    # Zero-value families never appear in baseline top_drivers
+    st.bl_fam_values[0, :] = 0.0
+    st.bl_fam_values[0, 0] = 1.0  # only S1 active
+    st.bl_lifts[0, :] = 0.0
+    st.bl_lifts[0, 0] = 0.25
+    r_sparse = synthetic_client.get(
+        "/explain",
+        params={"lat": float(st.lat[0]), "lon": float(st.lon[0]), "model": "baseline"},
+    )
+    assert r_sparse.status_code == 200
+    sdata = r_sparse.json()
+    assert len(sdata["top_drivers"]) == 1
+    assert sdata["top_drivers"][0]["family"] == st.bl_families[0]
+    assert any("fewer than 3" in c for c in sdata["caveats"])
+    assert len(sdata["limiting_factors"]) > 0
+    assert all("silent: value 0" in lf["text"] for lf in sdata["limiting_factors"])
 
 
 def test_error_responses_oob_swapped_and_invalid_cell(synthetic_client: TestClient) -> None:

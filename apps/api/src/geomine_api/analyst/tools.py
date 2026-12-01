@@ -50,10 +50,13 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
             "name": "explain_location",
             "description": (
                 "Get full explanation for a lat/lon cell: score, percentile, components, "
-                "top_contributor, 3 top_drivers, limiting_factors, evidence-base coverage "
-                "(present/silent), nearest known deposit, caveats, and GA map comparison. Use "
-                "whenever explaining why a cell scores high/low, checking coverage, or comparing "
-                "against GA maps. Do NOT use for drilling or resource estimates."
+                "top_contributor, up to 3 active top_drivers (fewer than 3 when fewer than 3 "
+                "families have value > 0; baseline lift is non-negative log-score gain above "
+                "floor), limiting_factors (silent families in lowest-scoring components), "
+                "evidence-base coverage (present/silent), nearest known deposit, caveats, and GA "
+                "map comparison. Use whenever explaining why a cell scores high/low, checking "
+                "coverage, or comparing against GA maps. Do NOT use for drilling or resource "
+                "estimates."
             ),
             "parameters": {
                 "type": "object",

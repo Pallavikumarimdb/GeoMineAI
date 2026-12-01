@@ -58,17 +58,66 @@ const DEFAULT_MEMORY_STATE: AnalystMemoryState = {
   items: [],
 };
 
-const SUGGESTED_QUESTIONS: string[] = [
-  "What is the prospectivity score near Cloncurry (-20.70, 140.50), and which components drive it?",
-  "Give me the top 5 target cells at least 10 km from any known IOCG deposit and at least 20 km apart.",
-  "What is our model's spatial CV AUC and capture@10%, and how does it compare to GA's map?",
-  "Compare the region east of Tennant Creek to the region around Mount Isa.",
-  "What drives the score near Tennant Creek (-19.65, 134.19)?",
-  "How many drill holes support this cell?",
-  "What is the copper price forecast for next year?",
-  "How reliable is the high score at this cell?",
-  "How does our score here compare to Geoscience Australia's map?",
-  "What is the probability of finding an economic IOCG mine here?",
+interface PromptStarter {
+  title: string;
+  tag: string;
+  question: string;
+}
+
+const SUGGESTED_QUESTIONS: PromptStarter[] = [
+  {
+    title: "Cloncurry drivers",
+    tag: "Explain",
+    question:
+      "What is the prospectivity score near Cloncurry (-20.70, 140.50), and which components drive it?",
+  },
+  {
+    title: "Top 5 spaced targets",
+    tag: "Targets",
+    question:
+      "Give me the top 5 target cells at least 10 km from any known IOCG deposit and at least 20 km apart.",
+  },
+  {
+    title: "Spatial CV vs GA maps",
+    tag: "Validation",
+    question:
+      "What is our model's spatial CV AUC and capture@10%, and how does it compare to GA's map?",
+  },
+  {
+    title: "East Tennant vs Mt Isa",
+    tag: "Compare",
+    question: "Compare the region east of Tennant Creek to the region around Mount Isa.",
+  },
+  {
+    title: "Tennant Creek drivers",
+    tag: "Explain",
+    question: "What drives the score near Tennant Creek (-19.65, 134.19)?",
+  },
+  {
+    title: "Drill-hole support",
+    tag: "Scope",
+    question: "How many drill holes support this cell?",
+  },
+  {
+    title: "Copper price forecast",
+    tag: "Scope",
+    question: "What is the copper price forecast for next year?",
+  },
+  {
+    title: "Cell reliability",
+    tag: "Coverage",
+    question: "How reliable is the high score at this cell?",
+  },
+  {
+    title: "Compare to GA map",
+    tag: "Compare",
+    question: "How does our score here compare to Geoscience Australia's map?",
+  },
+  {
+    title: "Deposit probability?",
+    tag: "Guardrail",
+    question: "What is the probability of finding an economic IOCG mine here?",
+  },
 ];
 
 function makeId(prefix: string): string {
@@ -157,7 +206,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
     () => threads.find((t) => t.id === activeThreadId) ?? null,
     [threads, activeThreadId]
   );
-  const turns = activeThread?.turns ?? [];
+  const turns = useMemo(() => activeThread?.turns ?? [], [activeThread]);
   const conversationId = activeThread?.conversationId ?? null;
 
   useEffect(() => {
@@ -709,15 +758,17 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
       {/* Sticky chat header */}
       <div className="chatbot-header">
         <div className="section-head" style={{ marginBottom: 0, minWidth: 0 }}>
-          <div className="icon-badge teal" aria-hidden="true">
-            ✦
+          <div className="icon-badge copper" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <polygon points="12 2 19 21 12 17 5 21 12 2" />
+            </svg>
           </div>
           <div style={{ minWidth: 0 }}>
             <h2>AI Mineral Analyst</h2>
             <span className="section-sub">
               {selectedPoint
-                ? `Context: ${selectedPoint.lat.toFixed(4)}, ${selectedPoint.lon.toFixed(4)} (${selectedModel})`
-                : `Model: ${selectedModel} · click map to set cell context`}
+                ? `${selectedPoint.lat.toFixed(4)}, ${selectedPoint.lon.toFixed(4)} · ${selectedModel}`
+                : `${selectedModel} · select a cell on map`}
             </span>
           </div>
         </div>
@@ -897,13 +948,16 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
       <div className="chatbot-thread" aria-live="polite">
         {turns.length === 0 && !loading && (
           <div className="chatbot-welcome">
-            <div className="chatbot-welcome-icon" aria-hidden="true">
-              ✦
-            </div>
-            <div className="chatbot-welcome-title">How can I help with this region?</div>
-            <div className="chatbot-welcome-sub">
-              Every figure is verified against live GeoMine API tools. Try a prompt below or ask
-              your own.
+            <div className="chatbot-welcome-head">
+              <div className="chatbot-welcome-badge" aria-hidden="true">
+                GM
+              </div>
+              <div>
+                <div className="chatbot-welcome-title">Mineral Exploration Analyst</div>
+                <div className="chatbot-welcome-sub">
+                  Grounded in live GeoMine API tools · click any cell or start below.
+                </div>
+              </div>
             </div>
             {(memory.items.length > 0 || (memory.referenceHistory && threads.length > 0)) && (
               <div className="chatbot-memory-status">
@@ -916,18 +970,21 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
               </div>
             )}
             <div className="chatbot-starters" aria-label="Suggested questions">
-              {visiblePrompts.map((q, i) => (
+              {visiblePrompts.map((item, i) => (
                 <button
                   key={i}
                   type="button"
                   className="chatbot-starter-card"
                   onClick={() => {
-                    setQuestion(q);
-                    void submitQuestion(q);
+                    setQuestion(item.question);
+                    void submitQuestion(item.question);
                   }}
                 >
-                  <span className="chatbot-starter-tag">Q{i + 1}</span>
-                  <span>{q}</span>
+                  <div className="chatbot-starter-top">
+                    <span className="chatbot-starter-title">{item.title}</span>
+                    <span className="chatbot-starter-tag">{item.tag}</span>
+                  </div>
+                  <span className="chatbot-starter-preview">{item.question}</span>
                 </button>
               ))}
             </div>
@@ -954,16 +1011,16 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
 
               {t.memorySaved && (
                 <div className="chatbot-memory-updated">
-                  ✦ Memory updated: {t.memorySaved}
+                  Memory updated: {t.memorySaved}
                 </div>
               )}
 
               <div className="chatbot-msg-assistant">
                 <div className="chatbot-avatar" aria-hidden="true">
-                  ✦
+                  GM
                 </div>
                 <div className="chatbot-assistant-body">
-                  <div className="chip-row" style={{ marginTop: 0, marginBottom: "0.35rem" }}>
+                  <div className="chip-row" style={{ marginTop: 0, marginBottom: "0.4rem" }}>
                     {g.passed ? (
                       <span className="chip chip-present">
                         All {nFigs} figures verified against tool results
@@ -1013,7 +1070,7 @@ export const AnalystPanel: React.FC<AnalystPanelProps> = ({
 
             <div className="chatbot-msg-assistant">
               <div className="chatbot-avatar" aria-hidden="true">
-                ✦
+                GM
               </div>
               <div className="chatbot-assistant-body">
                 <div className="stream-status-pill">

@@ -99,8 +99,78 @@ def _drivers_and_limits(
     families: list[str],
     lifts_row: np.ndarray,
     contribs_row: np.ndarray,
+    *,
+    model: str = "baseline",
+    fam_values_row: np.ndarray | None = None,
+    comps_row: np.ndarray | None = None,
 ) -> tuple[TopContributor, list[DriverItem], list[DriverItem]]:
-    # Always return the 3 strongest drivers by lift (even if <= 0)
+    if model == "baseline" and fam_values_row is not None:
+        active_idx = [
+            int(j)
+            for j in np.argsort(lifts_row)[::-1]
+            if fam_values_row[j] > 0.0 and lifts_row[j] > 1e-12
+        ][:3]
+        top_drivers = [
+            DriverItem(
+                text=f"{store.driver_template(families[j])} (+{float(lifts_row[j]):.3f})",
+                family=families[j],
+                component=store.family_component(families[j]),
+                lift=round(float(lifts_row[j]), 4),
+                contribution=round(float(contribs_row[j]), 4),
+            )
+            for j in active_idx
+        ]
+        if top_drivers:
+            best_j = active_idx[0]
+            top_contrib = TopContributor(
+                family=families[best_j],
+                layer_title=store.family_label(families[best_j]),
+                component=store.family_component(families[best_j]),
+                text=top_drivers[0].text,
+            )
+        else:
+            top_contrib = TopContributor(
+                family="none",
+                layer_title="None",
+                component="none",
+                text="No active drivers (all families have value 0)",
+            )
+
+        limiting: list[DriverItem] = []
+        if comps_row is not None:
+            comp_order = np.argsort(comps_row)
+            comps_added = 0
+            for ck in comp_order:
+                cname = COMPONENTS[int(ck)]
+                cval = float(comps_row[int(ck)])
+                if cval >= 1.0:
+                    continue
+                silent_idxs = [
+                    j
+                    for j, fam in enumerate(families)
+                    if store.family_component(fam) == cname and fam_values_row[j] <= 0.0
+                ]
+                if not silent_idxs:
+                    continue
+                for j in silent_idxs:
+                    limiting.append(
+                        DriverItem(
+                            text=(
+                                f"{store.driver_template(families[j])} "
+                                f"(silent: value 0; {cname}={cval:.2f})"
+                            ),
+                            family=families[j],
+                            component=cname,
+                            lift=0.0,
+                            contribution=0.0,
+                        )
+                    )
+                comps_added += 1
+                if comps_added >= 2:
+                    break
+        return top_contrib, top_drivers, limiting
+
+    # Logreg comparator: median-centered logit lift
     top_idx = list(np.argsort(lifts_row)[::-1][:3])
     neg_idx = [j for j in np.argsort(lifts_row) if lifts_row[j] < -1e-6][:3]
 
@@ -186,7 +256,7 @@ def get_explain(store: ArtifactStore, lat: float, lon: float, model: str) -> Exp
     """Return full per-cell explanation: contributions, lifts, coverage, and GA comparison."""
     cell = get_cell(store, lat, lon, model)
     idx = _lookup_valid_idx(store, lat, lon)
-    _, pcts, _, families, contribs, lifts, _, _, _ = _model_arrays(store, model)
+    _, pcts, comps, families, contribs, lifts, _, _, _ = _model_arrays(store, model)
 
     fam_items = [
         FamilyContribution(
@@ -203,14 +273,24 @@ def get_explain(store: ArtifactStore, lat: float, lon: float, model: str) -> Exp
             COMPONENTS[k]: round(float(store.bl_ln_contribs[idx, k]), 4)
             for k in range(len(COMPONENTS))
         }
-        contrib_block = ContributionsBlock(component_log_terms=comp_logs, families=fam_items)
+        contrib_block = ContributionsBlock(
+            component_log_terms=comp_logs,
+            floor_log_term=round(store.bl_floor_log_term, 4),
+            families=fam_items,
+        )
     else:
         contrib_block = ContributionsBlock(
             intercept=round(store.lr_intercept, 4), families=fam_items
         )
 
     top_contrib, top_drivers, limiting = _drivers_and_limits(
-        store, families, lifts[idx], contribs[idx]
+        store,
+        families,
+        lifts[idx],
+        contribs[idx],
+        model=model,
+        fam_values_row=(store.bl_fam_values[idx] if model == "baseline" else None),
+        comps_row=comps[idx],
     )
 
     flags = [store.has_geology[idx], store.has_geophysics[idx], store.has_crustal[idx]]
@@ -227,6 +307,10 @@ def get_explain(store: ArtifactStore, lat: float, lon: float, model: str) -> Exp
     )
 
     caveats = ["relative ranking, not a probability"]
+    if model == "baseline" and len(top_drivers) < 3:
+        caveats.append(
+            f"Only {len(top_drivers)} active driver(s) with value > 0 at this cell (fewer than 3)."
+        )
     if model == "logreg":
         caveats.append(
             "logreg (no_high_risk) is unstable under 50 km buffering and does not transfer "
@@ -282,7 +366,7 @@ def _select_targets_from_mask(
     min_spacing_km: float,
     min_confidence: str,
 ) -> list[TargetItem]:
-    scores, pcts, _, families, contribs, lifts, _, _, _ = _model_arrays(store, model)
+    scores, pcts, comps, families, contribs, lifts, _, _, _ = _model_arrays(store, model)
 
     cand_mask = mask & (store.cell_dist_to_deposit_km >= min_km_from_known)
     if min_confidence == "high":
@@ -310,8 +394,31 @@ def _select_targets_from_mask(
 
     items: list[TargetItem] = []
     for rank, idx in enumerate(selected, start=1):
-        _, top_d, _ = _drivers_and_limits(store, families, lifts[idx], contribs[idx])
-        reason = top_d[0].text if top_d else "No above-median drivers"
+        _, top_d, _ = _drivers_and_limits(
+            store,
+            families,
+            lifts[idx],
+            contribs[idx],
+            model=model,
+            fam_values_row=(store.bl_fam_values[idx] if model == "baseline" else None),
+            comps_row=comps[idx],
+        )
+        raw_reason = top_d[0].text if top_d else "No active drivers (all families have value 0)"
+        # Strip trailing "(+0.255)" / "(below typical, -0.123)" so reason stays clean
+        reason = (
+            raw_reason.rsplit(" (", 1)[0]
+            if raw_reason.endswith(")") and " (" in raw_reason
+            else raw_reason
+        )
+        if len(top_d) >= 2:
+            second_clean = (
+                top_d[1].text.rsplit(" (", 1)[0]
+                if top_d[1].text.endswith(")") and " (" in top_d[1].text
+                else top_d[1].text
+            )
+            reason = f"{reason}; {second_clean}"
+        flags = [store.has_geology[idx], store.has_geophysics[idx], store.has_crustal[idx]]
+        present_bases = [EVIDENCE_BASES[i] for i, ok in enumerate(flags) if ok]
         lon_val = float(store.lon[idx])
         district = "Tennant Creek" if lon_val < 137.0 else "Cloncurry-Mount Isa"
         items.append(
@@ -325,6 +432,13 @@ def _select_targets_from_mask(
                 percentile=round(float(pcts[idx]), 1),
                 confidence=str(store.confidence[idx]),  # type: ignore[arg-type]
                 reason=reason,
+                components=ComponentScores(
+                    source=round(float(comps[idx, 0]), 2),
+                    energy=round(float(comps[idx, 1]), 2),
+                    pathway=round(float(comps[idx, 2]), 2),
+                    deposition=round(float(comps[idx, 3]), 2),
+                ),
+                evidence_bases_present=present_bases,
                 nearest_known_deposit=_nearest_deposit(store, idx),
                 top_drivers=top_d,
             )

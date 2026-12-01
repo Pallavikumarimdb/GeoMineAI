@@ -29,6 +29,27 @@ test.describe("GeoMine E2E", () => {
     await expect(page.locator(".permanent-banner")).toContainText(
       "Scores are a relative ranking, not a probability of finding a deposit."
     );
+    await expect(
+      page.getByText("Some inputs are coarse regional models, so large squares are expected.")
+    ).toBeVisible();
+
+    // Verify initial view fits the study-area overlay within the map viewport
+    const fitsViewport = await page.evaluate(() => {
+      const mapEl = document.querySelector(".map-container");
+      const imgEl = document.querySelector("img.leaflet-image-layer");
+      if (!mapEl || !imgEl) return false;
+      const mr = mapEl.getBoundingClientRect();
+      const ir = imgEl.getBoundingClientRect();
+      return (
+        ir.width > 50 &&
+        ir.height > 50 &&
+        ir.left >= mr.left - 30 &&
+        ir.right <= mr.right + 30 &&
+        ir.top >= mr.top - 30 &&
+        ir.bottom <= mr.bottom + 30
+      );
+    });
+    expect(fitsViewport).toBe(true);
 
     await maybeScreenshot(page, "desktop_map.png");
   });
@@ -77,18 +98,34 @@ test.describe("GeoMine E2E", () => {
       const pctBadge = page.locator(".pct-badge");
       await expect(pctBadge).toBeVisible();
       const pctText = await pctBadge.innerText();
-      const shownPct = parseFloat(pctText);
+      expect(pctText).toMatch(/^Percentile \d+\.\d$/);
+      const shownPct = parseFloat(pctText.replace(/^[^\d.]+/, ""));
       expect(Math.abs(shownPct - cellData.percentile)).toBeLessThanOrEqual(1.0);
     }
 
-    // Check all 28 deposits against baseline.png overlay pixel color via canvas + Web Mercator projection
-    const cellPercentiles: Array<{ name: string; lat: number; lon: number; percentile: number }> = [];
+    // Check all 28 deposits + low-percentile cells against baseline.png via Web Mercator projection
+    const probeCells: Array<{ name: string; lat: number; lon: number; percentile: number }> = [];
     for (const feat of depositsGeo.features) {
       const [lon, lat] = feat.geometry.coordinates;
       const res = await page.request.get(`${baseURL}/cell?lat=${lat}&lon=${lon}`);
       expect(res.ok()).toBeTruthy();
       const body = (await res.json()) as { percentile: number };
-      cellPercentiles.push({ name: feat.properties.name, lat, lon, percentile: body.percentile });
+      probeCells.push({ name: feat.properties.name, lat, lon, percentile: body.percentile });
+    }
+    // Also probe grid points across the study area to verify low-percentile cells (<= 25) are coloured
+    for (const [lat, lon] of [
+      [-15.2, 134.0],
+      [-15.5, 137.0],
+      [-16.0, 139.0],
+      [-17.0, 136.5],
+      [-18.0, 136.0],
+      [-21.2, 138.0],
+    ]) {
+      const res = await page.request.get(`${baseURL}/cell?lat=${lat}&lon=${lon}`);
+      if (res.ok()) {
+        const body = (await res.json()) as { percentile: number };
+        probeCells.push({ name: `low-probe(${lat},${lon})`, lat, lon, percentile: body.percentile });
+      }
     }
 
     const mismatches = await page.evaluate(
@@ -133,18 +170,21 @@ test.describe("GeoMine E2E", () => {
             bad.push(`${d.name}: transparent pixel`);
             continue;
           }
-          // High percentile (>75) in YlOrRd-like ramp should have warm red/orange dominance (r >= b)
-          if (d.percentile >= 75 && r < b) {
-            bad.push(`${d.name}: pct=${d.percentile} but rgb=(${r},${g},${b})`);
+          // Viridis sequential ramp: low (<= 25) is dark violet/blue (b > r); high (>= 75) is green-yellow (g >= 110)
+          if (d.percentile <= 25 && b <= r) {
+            bad.push(`${d.name}: low pct=${d.percentile} expected b>r, got rgb=(${r},${g},${b})`);
+          }
+          if (d.percentile >= 75 && g < 110) {
+            bad.push(`${d.name}: high pct=${d.percentile} expected g>=110, got rgb=(${r},${g},${b})`);
           }
         }
         return bad;
       },
-      { bounds: baselineLayer!.bounds, deposits: cellPercentiles }
+      { bounds: baselineLayer!.bounds, deposits: probeCells }
     );
 
-    console.log(`[E2E alignment] checked ${cellPercentiles.length} deposits, mismatches=${mismatches.length}`);
-    expect(cellPercentiles.length).toBe(28);
+    console.log(`[E2E alignment] checked ${probeCells.length} cells (28 deposits + low probes), mismatches=${mismatches.length}`);
+    expect(probeCells.length).toBeGreaterThanOrEqual(28);
     expect(mismatches.length, `Overlay mismatches: ${mismatches.join("; ")}`).toBeLessThanOrEqual(2);
   });
 
@@ -153,19 +193,28 @@ test.describe("GeoMine E2E", () => {
   }) => {
     await page.goto("/");
 
-    for (const [lat, lon] of [
-      ["-20.70", "140.50"],
-      ["-19.65", "134.19"],
-    ]) {
+    for (const [idx, [lat, lon]] of (
+      [
+        ["-20.70", "140.50"],
+        ["-19.65", "134.19"],
+      ] as const
+    ).entries()) {
       await page.fill("#coord-lat", lat);
       await page.fill("#coord-lon", lon);
       await page.click('button:has-text("Inspect Cell")');
 
       await expect(page.locator(".score-num")).toBeVisible();
       await expect(page.locator(".bar-row")).toHaveCount(4);
-      await expect(page.locator(".driver-pill")).toHaveCount(3);
+      await expect(page.locator(".explain-panel .callout")).toContainText(/Primary driver:/i);
       await expect(page.locator(".chip-row .chip").first()).toBeVisible();
+      const details = page.locator(".explain-panel details.details-card");
+      if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
+        await details.locator("summary").click();
+      }
       await expect(page.getByText(/GA Map Comparison/i)).toBeVisible();
+      if (idx === 0) {
+        await maybeScreenshot(page, "explain_panel_cloncurry.png");
+      }
     }
 
     await maybeScreenshot(page, "explain_panel.png");

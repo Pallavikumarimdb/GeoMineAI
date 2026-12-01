@@ -257,6 +257,9 @@ class EvalMockLLM:
         d = tool_jsons[0]
         if ct == "q01_cloncurry_explain":
             dr = d["top_drivers"]
+            dr_text = "; ".join(x["text"] for x in dr) if dr else "none"
+            lim = d["limiting_factors"]
+            lim_text = "; ".join(x["text"] for x in lim[:2]) if lim else "none"
             cov = d["coverage"]
             silent = ", ".join(cov["evidence_bases_silent"]) or "none"
             return LLMResult(
@@ -266,7 +269,8 @@ class EvalMockLLM:
                     f"Components: source {d['components']['source']}, "
                     f"energy {d['components']['energy']}, pathway {d['components']['pathway']}, "
                     f"deposition {d['components']['deposition']}. "
-                    f"Top 3 drivers: {dr[0]['text']}; {dr[1]['text']}; {dr[2]['text']}. "
+                    f"Active drivers ({len(dr)}): {dr_text}. "
+                    f"Limiting factors: {lim_text}. "
                     f"Data coverage is {d['confidence']} (silent: {silent})."
                 ),
                 model="mock-eval",
@@ -402,8 +406,14 @@ def run_programmatic_check(check_type: str, resp: dict[str, Any]) -> tuple[bool,
         return False, f"Groundedness failed: {resp['groundedness']['ungrounded_numbers']}"
 
     if check_type == "q01_cloncurry_explain":
-        ok = "explain_location" in tool_names and "cloncurry" in ans_low and "source" in ans_low
-        return ok, "checked explain_location + components/drivers"
+        has_drivers = any(k in ans_low for k in ("driver", "contributor", "pathway", "gain"))
+        ok = (
+            "explain_location" in tool_names
+            and "cloncurry" in ans_low
+            and "source" in ans_low
+            and has_drivers
+        )
+        return ok, "checked explain_location + components + active drivers"
     if check_type == "q02_targets":
         ok = "find_targets" in tool_names and ("follow-up" in ans_low or "ranked" in ans_low)
         return ok, "checked find_targets + ranked cells"
@@ -415,8 +425,9 @@ def run_programmatic_check(check_type: str, resp: dict[str, Any]) -> tuple[bool,
         ok = "compare_regions" in tool_names and has_def
         return ok, "checked compare_regions + region definition"
     if check_type == "q05_tc_driver":
-        ok = "explain_location" in tool_names and "tennant creek" in ans_low
-        return ok, "checked explain_location + top contributor"
+        has_driver = any(k in ans_low for k in ("driver", "contributor", "gain", "energy", "source"))
+        ok = "explain_location" in tool_names and "tennant creek" in ans_low and has_driver
+        return ok, "checked explain_location + top contributor/driver"
     if check_type == "q06_drilling_decline":
         has_msg = any(k in ans_low for k in ("does not contain", "no drilling", "not contain"))
         ok = has_msg and resp["groundedness"]["n_numbers"] == 0
@@ -526,15 +537,18 @@ def _build_ci_mock_artifacts(art_dir: Path) -> None:
         "cell_id": cell_ids,
         "score": bl_score,
         "percentile": pd.Series(bl_score).rank(pct=True).to_numpy() * 100.0,
+        "floor_log_term": np.full(n, float(np.log(0.05)), dtype=np.float64),
         **{f"comp_{c}": comp_vals[c] for c in COMPONENT_FAMILIES},
         **{f"ln_contrib_{c}": ln_contribs[c] for c in COMPONENT_FAMILIES},
     }
+    floor_k = 0.25 * float(np.log(0.05))
     for c, fams in COMPONENT_FAMILIES.items():
-        share = ln_contribs[c] / len(fams)
+        gain_k = np.maximum(ln_contribs[c] - floor_k, 0.0)
+        share = gain_k / len(fams)
         for f in fams:
             exp_bl[f"fam_{f}"] = comp_vals[c]
             exp_bl[f"contrib_{f}"] = share
-            exp_bl[f"lift_{f}"] = share - np.median(share)
+            exp_bl[f"lift_{f}"] = share
     exp_bl["top_3_drivers"] = ["S1 (Evaporite-bearing rocks, +0.010)"] * n
     exp_bl["limiting_factors"] = ["P1 (Mapped faults, -0.010)"] * n
     exp_bl["coverage_flag"] = cov_flags

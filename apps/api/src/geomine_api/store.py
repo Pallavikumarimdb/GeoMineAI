@@ -116,14 +116,30 @@ class ArtifactStore:
         self.bl_ln_contribs = np.column_stack(
             [exp_bl[f"ln_contrib_{c}"].to_numpy(dtype=np.float32) for c in COMPONENTS]
         )
+        self.bl_floor_log_term = (
+            float(exp_bl["floor_log_term"].iloc[0])
+            if "floor_log_term" in exp_bl.columns
+            else float(np.log(0.05))
+        )
         self.bl_families = [s.family for s in FAMILY_REGISTRY if f"contrib_{s.family}" in exp_bl]
+        self.bl_fam_values = (
+            np.column_stack(
+                [
+                    exp_bl[f"fam_{f}"].fillna(0.0).to_numpy(dtype=np.float32)
+                    for f in self.bl_families
+                ]
+            )
+            if all(f"fam_{f}" in exp_bl.columns for f in self.bl_families)
+            else np.ones((self.n_valid, len(self.bl_families)), dtype=np.float32)
+        )
         self.bl_contribs = np.column_stack(
             [exp_bl[f"contrib_{f}"].to_numpy(dtype=np.float32) for f in self.bl_families]
         )
         self.bl_lifts = np.column_stack(
             [exp_bl[f"lift_{f}"].to_numpy(dtype=np.float32) for f in self.bl_families]
         )
-        self.bl_top_driver_fam = self._top_driver_family(self.bl_families, self.bl_lifts)
+        bl_masked_lifts = np.where(self.bl_fam_values > 0.0, self.bl_lifts, -np.inf)
+        self.bl_top_driver_fam = self._top_driver_family(self.bl_families, bl_masked_lifts)
 
         # Logreg arrays
         self.lr_score = exp_lr["score"].to_numpy(dtype=np.float32)

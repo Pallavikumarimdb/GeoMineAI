@@ -30,8 +30,8 @@ Deposit labels come exclusively from the `Australia` sheet of `149917_01_1.xlsx`
 - **Grid (`2 km` final, `5 km` dev)**: Reprojected to `EPSG:3577` (Australian Albers) with `2,000 m` cells (`207,886` total; **`192,573`** valid in study area) and `100 km` spatial blocks (`96` blocks). `2 km` keeps feature extraction and spatial CV tractable while aligning deposit snapping within `~1 km`.
 - **Features**: 32 input rasters are aggregated into **18 family-level features** (`max`, `sum_clip`, or `passthrough`) across four mineral-system components (`Source`, `Energy`, `Pathway`, `Deposition`) and three evidence bases (`geology_mapping`, `geophysics`, `crustal_model`).
 - **Baseline**: Zero-tuning weighted geometric mean `score = 100 * prod_k (c_k + eps)^{w_k}` with equal weights `w_k = 0.25` (committed in `d022ea8`) and `eps = 0.05` (committed in `3fb70bf`), both frozen **before** any evaluation run.
-- **Logistic Regression (`logreg`) & PU Handling**: Positive-unlabelled (PU) comparator (`no_high_risk`, 14 families excluding high-leakage `S4`, `S5`, `T1a`, `T3`) fitted with class-balanced L2 logistic regression inside training folds only. Its output is **an uncalibrated model index trained on positive-unlabelled data, NOT a probability**.
-- **Spatial CV & Leakage Enforcement**: 3 repeats of 5-fold stratified `100 km` spatial block CV (`spatial_block_cv_splits`), plus `50 km` buffered CV and Leave-One-District-Out (LODO). Hard rules enforced by tests in `packages/core/tests/`: `assert_no_ga_baseline_columns`, `assert_layer_sources`, `assert_no_extreme_values`, and `test_spatial_block_cv_disjoint_blocks_and_stratified_positives`.
+- **Logistic Regression (`logreg`) & PU Handling**: Positive-unlabelled (PU) comparator (`no_high_risk`, the headline regression variant with 14 families excluding high-leakage `S4`, `S5`, `T1a`, `T3`) fitted with class-balanced L2 logistic regression inside training folds only (`C` left at scikit-learn default `1.0`; with `class_weight="balanced"` on ~193,000 cells, regularisation is effectively negligible). Its output is **an uncalibrated model index trained on positive-unlabelled data, NOT a probability**.
+- **Spatial CV & Leakage Enforcement**: 3 repeats of 5-fold stratified `100 km` spatial block CV (`spatial_block_cv_splits`), plus `50 km` buffered CV and Leave-One-District-Out (LODO). Stratified fold assignment spreads adjacent positive blocks across folds, and the 3 repeats vary little because the largest positive blocks (8 and 3 positive cells) are fixed in folds 0 and 3. GA comparators (`ga_comprehensive`, `ga_consistent`, tagged `GA-2020`) are verified against `Metadata Statement180920.docx` in GA eCat `130587` (Murr et al., copyright 2019, last revision `18/09/2020`). Hard rules enforced by tests in `packages/core/tests/`: `assert_no_ga_baseline_columns`, `assert_layer_sources`, `assert_no_extreme_values`, and `test_spatial_block_cv_disjoint_blocks_and_stratified_positives`.
 
 ![Desktop Map](docs/screenshots/desktop_map.png)
 
@@ -58,28 +58,34 @@ Baseline ablations (`n=25` pooled): `baseline_all_18` (`0.898`, Cap@10% `80.0%`)
 
 ## 5. Honest Findings
 
-1. **No winner is declared**: Top models' 95% block-bootstrap CIs overlap across `n=25` positives in `8` blocks across `2` districts.
-2. **LR does not transfer**: `no_high_risk` drops from `0.933` to `0.636` under `50 km` buffering (where folds train on `4–18` positives) and collapses in LODO (`0.162–0.350`), with standardized coefficients up to `~12` and `7/14` sign flips between districts.
+1. **No winner is declared**: The top two models' 95% block-bootstrap AUC CIs overlap (and the top three models all overlap pairwise) across `n=25` positives in `8` blocks across `2` districts.
+2. **LR does not transfer**: `no_high_risk` (chosen as the headline regression variant after Fold 4 overfitting on `all_families`) drops from `0.933` to `0.636` under `50 km` buffering (where folds train on `4–18` positives) and collapses in LODO (`0.162–0.350`), with standardized coefficients up to `~12` and `7/14` sign flips between districts (`C = 1.0`, effectively unregularised under balanced class weights; in-sample LR failure table in `docs/validation.md` Section 6 is explicitly labelled in-sample).
 3. **Baseline stability & caveat**: Fixed-weight `baseline` is stable across `50 km` buffering (`0.920`) and per-district checks (`0.800–0.975`), **but** its inputs are GA criterion layers that may embed prior geological knowledge.
 
 ---
 
 ## 6. Top 10 Exploration Targets (`min_km_from_known=10`, `min_spacing_km=20`)
 
-All 10 non-overlapping top targets fall in **Tennant Creek** (driven by strong `D3` mafic intrusive/underplate energy and `S6` metasomatised mantle signatures):
+All 10 non-overlapping top targets fall in **Tennant Creek** (driven primarily by `D2` mafic heat engines, `D1` felsic heat engines, `P1`/`P2` pathway structures, `T1c` hematite-rich bodies, and `D3` deep mafic underplate; `S6` is not a top-3 driver for any of the 10 targets and is `0` at the Tennant Creek probe cell `c_302_74`):
 
 | Rank | Cell | District | Lat | Lon | Score | Pct | Nearest Known Deposit | Primary Driver |
 |---:|---|---|---:|---:|---:|---:|---|---|
-| 1 | `c_317_108` | Tennant Creek | -19.9064 | 134.8492 | 75.3 | 100.0 | Golden Forty (60.7 km) | Mafic intrusive complex or underplate (energy) (+0.473) |
-| 2 | `c_284_62` | Tennant Creek | -19.3281 | 133.9571 | 71.8 | 100.0 | Orlando (14.36 km) | Mafic intrusive complex or underplate (energy) (+0.469) |
-| 3 | `c_313_60` | Tennant Creek | -19.8506 | 133.9272 | 68.8 | 100.0 | Chariot/Malbec West (28.13 km) | Mafic intrusive complex or underplate (energy) (+0.473) |
-| 4 | `c_319_81` | Tennant Creek | -19.9522 | 134.3320 | 66.5 | 100.0 | Juno (29.26 km) | Mafic intrusive complex or underplate (energy) (+0.474) |
-| 5 | `c_289_89` | Tennant Creek | -19.4097 | 134.4743 | 59.2 | 100.0 | Mauretania (24.95 km) | Mafic intrusive complex or underplate (energy) (+0.469) |
-| 6 | `c_341_118` | Tennant Creek | -20.3336 | 135.0520 | 57.7 | 99.9 | Golden Forty (105.32 km) | Mafic intrusive complex or underplate (energy) (+0.471) |
-| 7 | `c_334_101` | Tennant Creek | -20.2147 | 134.7219 | 55.3 | 99.9 | Golden Forty (72.68 km) | Mafic intrusive complex or underplate (energy) (+0.474) |
-| 8 | `c_281_74` | Tennant Creek | -19.2706 | 134.1852 | 54.9 | 99.9 | Goanna (21.01 km) | Mafic intrusive complex or underplate (energy) (+0.469) |
-| 9 | `c_283_49` | Tennant Creek | -19.3134 | 133.7086 | 53.6 | 99.9 | Warrego (18.92 km) | Mafic intrusive complex or underplate (energy) (+0.470) |
-| 10 | `c_322_125` | Tennant Creek | -19.9891 | 135.1776 | 52.8 | 99.9 | Golden Forty (95.86 km) | Mafic intrusive complex or underplate (energy) (+0.473) |
+| 1 | `c_317_108` | Tennant Creek | -19.9064 | 134.8492 | 75.3 | 100.0 | Golden Forty (60.7 km) | Mafic-ultramafic igneous rocks (energy) (+0.255) |
+| 2 | `c_284_62` | Tennant Creek | -19.3281 | 133.9571 | 71.8 | 100.0 | Orlando (14.36 km) | Mafic-ultramafic igneous rocks (energy) (+0.265) |
+| 3 | `c_313_60` | Tennant Creek | -19.8506 | 133.9272 | 68.8 | 100.0 | Chariot/Malbec West (28.13 km) | Mafic-ultramafic igneous rocks (energy) (+0.255) |
+| 4 | `c_319_81` | Tennant Creek | -19.9522 | 134.3320 | 66.5 | 100.0 | Juno (29.26 km) | Mafic-ultramafic igneous rocks (energy) (+0.253) |
+| 5 | `c_289_89` | Tennant Creek | -19.4097 | 134.4743 | 59.2 | 100.0 | Mauretania (24.95 km) | Crustal domain boundary zone (pathway) (+0.285) |
+| 6 | `c_341_118` | Tennant Creek | -20.3336 | 135.0520 | 57.7 | 99.9 | Golden Forty (105.32 km) | Mapped fault within 2.5 km (pathway) (+0.319) |
+| 7 | `c_334_101` | Tennant Creek | -20.2147 | 134.7219 | 55.3 | 99.9 | Golden Forty (72.68 km) | Mapped fault within 2.5 km (pathway) (+0.273) |
+| 8 | `c_281_74` | Tennant Creek | -19.2706 | 134.1852 | 54.9 | 99.9 | Goanna (21.01 km) | Dense low-magnetic (hematite-rich) rocks (deposition) (+0.279) |
+| 9 | `c_283_49` | Tennant Creek | -19.3134 | 133.7086 | 53.6 | 99.9 | Warrego (18.92 km) | Mafic-ultramafic igneous rocks (energy) (+0.263) |
+| 10 | `c_322_125` | Tennant Creek | -19.9891 | 135.1776 | 52.8 | 99.9 | Golden Forty (95.86 km) | Dense low-magnetic (hematite-rich) rocks (deposition) (+0.306) |
+
+### Target sensitivity to high-risk families
+
+- **Top 5% cell overlap (`baseline_all_18` vs `baseline_no_high_risk`)**: **8,015 / 9,628 cells (83.2%)** (Jaccard 71.3%).
+- **High-risk families (`T1a`, `T3`, `S4`, `S5`) in top-3 drivers of the 10 targets**: **0 / 10**.
+- **Percentiles under `baseline_no_high_risk`**: `#1 c_317_108`: 100.00 (vs 100.00); `#2 c_284_62`: 100.00 (vs 100.00); `#3 c_313_60`: 99.93 (vs 100.00); `#4 c_319_81`: 99.65 (vs 99.99); `#5 c_289_89`: 99.47 (vs 99.96); `#6 c_341_118`: 99.89 (vs 99.95); `#7 c_334_101`: 95.12 (vs 99.93); `#8 c_281_74`: 99.88 (vs 99.92); `#9 c_283_49`: 99.66 (vs 99.90); `#10 c_322_125`: 99.99 (vs 99.89). Nine of 10 remain above percentile 99.4; `#7 c_334_101` drops 4.81 points to 95.12.
 
 ---
 

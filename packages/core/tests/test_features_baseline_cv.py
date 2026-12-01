@@ -200,7 +200,9 @@ def test_per_cell_explanations_exact_additivity() -> None:
     np.testing.assert_allclose(exp_bl[ln_cols].sum(axis=1).to_numpy(), expected_ln, atol=1e-9)
     fam_contrib_cols = [f"contrib_{s.family}" for s in FAMILY_REGISTRY]
     np.testing.assert_allclose(
-        exp_bl[fam_contrib_cols].sum(axis=1).to_numpy(), expected_ln, atol=1e-9
+        exp_bl["floor_log_term"].to_numpy() + exp_bl[fam_contrib_cols].sum(axis=1).to_numpy(),
+        expected_ln,
+        atol=1e-9,
     )
 
     exp_lr = build_explain_logreg(
@@ -213,3 +215,130 @@ def test_per_cell_explanations_exact_additivity() -> None:
     np.testing.assert_allclose(logit_reconstructed, exp_lr["logit"].to_numpy(), atol=1e-9)
     prob_reconstructed = 1.0 / (1.0 + np.exp(-logit_reconstructed))
     np.testing.assert_allclose(prob_reconstructed, exp_lr["score"].to_numpy(), atol=1e-9)
+
+
+def test_baseline_gain_attribution_and_thin_high_score_regression() -> None:
+    cfg = load_config(profile="dev")
+    fams = [s.family for s in FAMILY_REGISTRY]
+
+    # Row 0: thin_high_score-like cell (c_320_81 values: S6=0, T1b=0, T1c=0, T2=0, P4=0)
+    row_thin = {
+        "cell_id": "thin_cell",
+        "S1": 0.0,
+        "S2": 1.0,
+        "S3": 1.0,
+        "S4": 1.0,
+        "S5": 1.0,
+        "S6": 0.0,
+        "D1": 1.0,
+        "D2": 1.0,
+        "D3": 0.939,
+        "P1": 1.0,
+        "P2": 1.0,
+        "P3": 0.326,
+        "P4": 0.0,
+        "T1a": 1.0,
+        "T1b": 0.0,
+        "T1c": 0.0,
+        "T2": 0.0,
+        "T3": 1.0,
+    }
+    # Row 1: fewer than 3 active families (only S6 and P3 > 0)
+    row_sparse = {f: 0.0 for f in fams}
+    row_sparse.update({"cell_id": "sparse_cell", "S6": 1.0, "P3": 0.5})
+    # Row 2: all-zero cell
+    row_zero = {f: 0.0 for f in fams}
+    row_zero["cell_id"] = "zero_cell"
+
+    features_df = pd.DataFrame([row_thin, row_sparse, row_zero])
+    grid_df = pd.DataFrame(
+        {
+            "cell_id": ["thin_cell", "sparse_cell", "zero_cell"],
+            "block_id": ["b_0_0", "b_0_0", "b_0_0"],
+            "in_study_area": [True, True, True],
+        }
+    )
+    coverage_df = pd.DataFrame(
+        {
+            "cell_id": ["thin_cell", "sparse_cell", "zero_cell"],
+            "has_geology": [True, False, False],
+            "has_geophysics": [False, False, False],
+            "has_crustal": [True, True, False],
+            "coverage_flag": [
+                "geology_mapping|crustal_model",
+                "crustal_model",
+                "none",
+            ],
+        }
+    )
+    ga_posthoc = pd.DataFrame(
+        {
+            "cell_id": ["thin_cell", "sparse_cell", "zero_cell"],
+            "ga_comprehensive_score": [0.0, 0.0, 0.0],
+            "ga_consistent_score": [0.0, 0.0, 0.0],
+        }
+    )
+
+    exp = build_explain_baseline(cfg, features_df, coverage_df, grid_df, ga_posthoc)
+    eps = cfg.baseline_weights.eps
+    fam_contrib_cols = [f"contrib_{f}" for f in fams]
+
+    # (c) Identity ln(score/100) == ln(eps) + sum(family gains) within 1e-9
+    expected_ln = np.log(exp["score"].to_numpy() / 100.0)
+    np.testing.assert_allclose(
+        np.log(eps) + exp[fam_contrib_cols].sum(axis=1).to_numpy(),
+        expected_ln,
+        atol=1e-9,
+    )
+
+    # (b) A family with value 0 never gets nonzero gain
+    for i in range(len(exp)):
+        for f in fams:
+            if float(exp.iloc[i][f"fam_{f}"]) == 0.0:
+                assert float(exp.iloc[i][f"contrib_{f}"]) == 0.0
+                assert float(exp.iloc[i][f"lift_{f}"]) == 0.0
+
+    # (a) Every returned baseline driver has family value > 0
+    for i in range(len(exp)):
+        drv_str = str(exp.iloc[i]["top_3_drivers"])
+        for f in fams:
+            if float(exp.iloc[i][f"fam_{f}"]) == 0.0:
+                assert f"{f} (" not in drv_str
+
+    # (d) Regression check on thin_high_score cell: silent families have 0 gain and are not drivers
+    thin_row = exp.iloc[0]
+    for silent_f in ("T1b", "T1c", "T2", "S6", "P4"):
+        assert float(thin_row[f"lift_{silent_f}"]) == 0.0
+        assert f"{silent_f} (" not in str(thin_row["top_3_drivers"])
+    assert "T1b" in str(thin_row["limiting_factors"])
+    assert "T2" in str(thin_row["limiting_factors"])
+
+    # Sparse cell: fewer than 3 active drivers noted
+    sparse_row = exp.iloc[1]
+    assert "only 2 active families" in str(sparse_row["top_3_drivers"])
+
+
+def test_png_palette_matches_legend_stops(tmp_path: pytest.TempPathFactory) -> None:
+    from geomine.layers_render import LEGEND_TEXT, PALETTE_STOPS, _render_png
+    from PIL import Image
+
+    assert "Dark violet = low percentile" in LEGEND_TEXT
+    assert "bright yellow = high percentile" in LEGEND_TEXT
+
+    arr = np.array([[0.0, 0.25, 0.5, 0.75, 1.0], [np.nan, 0.125, 0.375, 0.625, 0.875]])
+    out_png = tmp_path / "ramp.png"
+    _render_png(arr, out_png)
+    rgba = np.array(Image.open(out_png).convert("RGBA"))
+
+    # NaN pixel is transparent; finite pixels have alpha 215
+    assert rgba[1, 0, 3] == 0
+    assert (rgba[0, :, 3] == 215).all()
+
+    # Check rendered pixel RGB at [0, 0.25, 0.5, 0.75, 1.0] matches PALETTE_STOPS[::2]
+    expected_hex = PALETTE_STOPS[::2]
+    for col_idx, hx in enumerate(expected_hex):
+        exp_rgb = tuple(int(hx[i : i + 2], 16) for i in (1, 3, 5))
+        got_rgb = tuple(int(x) for x in rgba[0, col_idx, :3])
+        assert all(abs(g - e) <= 2 for g, e in zip(got_rgb, exp_rgb, strict=True)), (
+            f"stop {col_idx} ({hx}): got {got_rgb}, expected {exp_rgb}"
+        )

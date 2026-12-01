@@ -103,7 +103,13 @@ class CellResponse(BaseModel):
 
 
 class DriverItem(BaseModel):
-    """A single feature-family driver or limiting factor measured by lift vs regional median."""
+    """A feature-family driver or limiting factor.
+
+    For baseline: `lift` and `contribution` equal the non-negative family log-score gain
+    above the floor `w_k * ln(eps)` (zero when family value is 0). Limiting factors list
+    silent families (value 0) in the lowest-scoring components.
+    For logreg: `lift` is logit contribution relative to the regional median.
+    """
 
     text: str
     family: str
@@ -113,7 +119,7 @@ class DriverItem(BaseModel):
 
 
 class TopContributor(BaseModel):
-    """The single feature family with the largest positive (or least negative) lift."""
+    """The active feature family with the largest positive gain (or lift for logreg)."""
 
     family: str
     layer_title: str
@@ -122,7 +128,7 @@ class TopContributor(BaseModel):
 
 
 class FamilyContribution(BaseModel):
-    """Family-level contribution (allocated log term for baseline; logit term for LR)."""
+    """Family-level attribution (log-score gain above floor for baseline; logit term for LR)."""
 
     family: str
     label: str
@@ -132,9 +138,13 @@ class FamilyContribution(BaseModel):
 
 
 class ContributionsBlock(BaseModel):
-    """Component-level log terms (if baseline) and per-family contributions."""
+    """Component-level log terms + floor (if baseline) and per-family contributions.
+
+    Baseline identity: `ln(score / 100) = floor_log_term + sum(family gains)`.
+    """
 
     component_log_terms: dict[str, float] | None = None
+    floor_log_term: float | None = None
     intercept: float | None = None
     families: list[FamilyContribution]
 
@@ -201,6 +211,8 @@ class TargetItem(BaseModel):
         )
     )
     reason: str
+    components: ComponentScores | None = None
+    evidence_bases_present: list[str] | None = None
     nearest_known_deposit: NearestDeposit | None
     top_drivers: list[DriverItem]
 
@@ -291,6 +303,7 @@ class LayerItem(BaseModel):
     bounds: list[list[float]]
     bounds_3857: list[list[float]] | None = None
     legend: str
+    palette: list[str] | None = None
     width: int
     height: int
 

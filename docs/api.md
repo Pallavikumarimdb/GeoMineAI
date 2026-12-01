@@ -5,7 +5,9 @@ FastAPI service exposing mineral-prospectivity scores, exact log-space and logit
 ## Key Definitions
 
 - **Score & Percentile**: All scores are **relative rankings within the study area, not probabilities**. Primary model: `baseline` (weighted geometric mean); secondary comparator: `logreg` (`no_high_risk`, **an uncalibrated model index trained on positive-unlabelled data, NOT a probability**).
-- **Lift**: For each feature family $j$, $\text{lift}_j = \text{contribution}_j - \text{median}(\text{contribution}_j)$ across all valid study-area cells. `top_drivers` are the 3 families with the largest lift; `limiting_factors` are the 3 families with the most negative lift; `top_contributor` is the single family with the largest lift.
+- **Attribution (`lift` / `contribution`)**:
+  - **Baseline**: Define $\text{floor}_k = w_k \ln(\varepsilon)$ and component gain $\text{gain}_k = w_k \ln c_k - \text{floor}_k \ge 0$. Each family $j \in k$ receives $\text{gain}_j = (f_j / \sum_{m \in k} f_m)\,\text{gain}_k$ (`0` when $f_j = 0$ or $\sum f_m = 0$), satisfying $\ln(\text{score}/100) = \ln(\varepsilon) + \sum_j \text{gain}_j$. `top_drivers` lists up to 3 active families (`value > 0`) by gain; `limiting_factors` lists silent families (`value = 0`) in the lowest-scoring components.
+  - **Logistic Regression (`logreg`)**: $\text{contrib}_j = \beta_j z_j$ and $\text{lift}_j = \text{contrib}_j - \text{median}(\text{contrib}_j)$ across valid cells.
 - **`confidence`**: **Data-coverage level** (which evidence bases—`geology_mapping`, `geophysics`, `crustal_model`—support the cell: `high` = 3/3, `medium` = 2/3, `low` = 0–1/3), **NOT** statistical confidence or model accuracy.
 
 ## Curl Examples

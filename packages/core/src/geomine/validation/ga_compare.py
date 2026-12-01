@@ -18,8 +18,9 @@ import numpy as np
 import pandas as pd
 
 from geomine.config import GeoMineConfig, load_config
-from geomine.features.registry import FAMILY_REGISTRY
+from geomine.features.registry import COMPONENT_FAMILIES, FAMILY_REGISTRY, HIGH_RISK_FAMILIES
 from geomine.labels import REQUIRED_EXCEL_COLS, _snap_to_grid
+from geomine.models.baseline import compute_baseline_scores
 from geomine.validation.metrics import capture_at_k
 
 
@@ -67,7 +68,7 @@ def top_k_overlap(
 
 
 def _ci_overlap_note(summary_df: pd.DataFrame) -> str:
-    """Check whether top models' 95% AUC CIs overlap."""
+    """Check whether the top two models' 95% deposit-bootstrap AUC CIs overlap."""
     if len(summary_df) < 2:
         return "Insufficient models for CI comparison."
     top = summary_df.iloc[0]
@@ -75,12 +76,12 @@ def _ci_overlap_note(summary_df: pd.DataFrame) -> str:
     overlaps = float(top["auc_ci_low"]) <= float(second["auc_ci_high"])
     if overlaps:
         return (
-            f"All top models' 95% deposit-bootstrap AUC CIs overlap "
-            f"(e.g. `{top['model']}` [{top['auc_ci_low']:.3f}, {top['auc_ci_high']:.3f}] vs "
+            f"The top two models' 95% deposit-bootstrap AUC CIs overlap "
+            f"(`{top['model']}` [{top['auc_ci_low']:.3f}, {top['auc_ci_high']:.3f}] vs "
             f"`{second['model']}` [{second['auc_ci_low']:.3f}, {second['auc_ci_high']:.3f}]); "
             f"no winner is declared."
         )
-    return "Top model 95% AUC CI does not overlap with second-ranked model."
+    return "The top two models' 95% deposit-bootstrap AUC CIs do not overlap."
 
 
 def _build_failure_rows(
@@ -164,27 +165,33 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
     coverage_df = pd.read_parquet(art_dir / "coverage.parquet")
 
     n_dep = int(summary_df["n_deposits"].iloc[0]) if len(summary_df) else 0
+    n_pos_blocks = int(summary_df["n_pos_blocks"].iloc[0]) if len(summary_df) else 0
     lines: list[str] = [
         f"# GeoMine Validation Report (`{cfg.grid.active_profile}`, {cfg.grid.cell_size_m} m)",
         "",
         "## 1. Pooled Spatial Block CV Summary (Headline)",
         "",
         f"Evaluated on pooled within-fold percentile ranks across 5 `100 km` spatial blocks "
-        f"(`n = {n_dep}` positive cells in `8` positive blocks, `2000` bootstrap resamples). "
-        "Folds are stratified by positive count per block, which uses deposit labels for fold "
-        "assignment only (never for features, scaling, imputation, or model fitting).",
+        f"(`n = {n_dep}` positive cells in `{n_pos_blocks}` positive blocks, `2000` bootstrap "
+        "resamples). Stratified fold assignment spreads adjacent positive blocks across folds "
+        "(using deposit labels for fold assignment only, never for features, scaling, imputation, "
+        "or model fitting).",
         "",
         "Both **deposit-level** and **block-level cluster** bootstrap 95% CIs are reported below. "
         "**Block-level CIs are the more honest uncertainty estimate** because deposits within the "
-        "same `100 km` block are spatially clustered (effective sample size is 8 blocks, not 25 "
-        "independent deposits).",
+        f"same `100 km` block are spatially clustered (effective sample size is {n_pos_blocks} "
+        f"blocks, not {n_dep} independent deposits).",
         "",
         f"**CI overlap note**: {_ci_overlap_note(summary_df)}",
         "",
         "**Disclosures**:",
-        "- The `no_high_risk` ablation was selected as primary *after* observing spatial CV "
-        "results (specifically Fold 4 overfitting on `all_families`).",
-        "- GA's `IOCG_C` shares direct input layers (`D3`, `S6`) with our features.",
+        "- The `no_high_risk` ablation was chosen as the headline regression variant *after* "
+        "observing spatial CV results (specifically Fold 4 overfitting on `all_families`).",
+        "- Regularisation `C` was left at the scikit-learn default (`C = 1.0`); combined with "
+        "`class_weight='balanced'` on ~193,000 cells, L2 regularisation is effectively negligible.",
+        "- GA's `IOCG_C` shares direct input layers (`D3`, `S6`) with our features. Comparator "
+        "tag `GA-2020` is verified against `Metadata Statement180920.docx` in GA eCat `130587` "
+        "(Murr et al., copyright 2019, last revision `18/09/2020`).",
         "- Equal baseline weights (`0.25` each) were set in `config/baseline_weights.yaml` "
         "before any evaluation (initial scaffold commit `d022ea8`).",
         "",
@@ -207,6 +214,10 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
         [
             "",
             "## 2. Repeat-to-Repeat Variation (3 Block-Assignment Seeds: 42, 123, 456)",
+            "",
+            "Note: The 3 repeats vary little because stratified fold assignment spreads adjacent "
+            "positive blocks across folds and the largest positive blocks (8 and 3 positive cells) "
+            "remain fixed in folds 0 and 3.",
             "",
             "| Model | Rep 0 AUC | Rep 1 AUC | Rep 2 AUC | "
             "Rep 0 Cap@10% | Rep 1 Cap@10% | Rep 2 Cap@10% |",
@@ -283,10 +294,10 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
             "## 6. Failure Analysis (Positives Ranking in Bottom 50%)",
             "",
             f"Total positive deposits ranking below the 50th percentile under `baseline` or "
-            f"`no_high_risk` LR: **{len(failures)}**.",
+            f"`no_high_risk` LR (in-sample): **{len(failures)}**.",
             "",
             "| Deposit | Type | District | Cell ID | Block | "
-            "Baseline %ile | LR %ile | Coverage | Active Families |",
+            "Baseline %ile | LR (in-sample) %ile | Coverage | Active Families |",
             "|---|---|---|---|---|---:|---:|---|---|",
         ]
     )
@@ -500,20 +511,109 @@ def write_validation_report(cfg: GeoMineConfig, art_dir: Path, scores_df: pd.Dat
     lines.extend(
         [
             "",
-            "## 12. What 25 Positives in 2 Districts Can and Cannot Support",
+            f"## 12. What {n_dep} Positives in 2 Districts Can and Cannot Support",
             "",
-            "With only 25 positive grid cells concentrated in 8 spatial blocks across two "
-            "mineralised districts (Tennant Creek and Cloncurry-Mount Isa), this prototype can "
-            "test whether broad mineral-system proxies rank known IOCG districts above the "
-            "regional background and can expose obvious overfitting (such as `all_families` "
-            "collapsing on sparse alteration layers in Fold 4). It **cannot** reliably "
-            "distinguish small AUC differences between top-performing models (all top 95% "
-            "block-bootstrap CIs overlap), cannot support fine-grained feature selection or "
-            "hyperparameter tuning, and cannot guarantee transferability to greenfield areas "
-            "outside these two well-mapped districts—especially because unlabelled cells "
-            "include both true barren ground and undiscovered deposits.",
+            f"With only {n_dep} positive grid cells concentrated in {n_pos_blocks} spatial blocks "
+            "across two mineralised districts (Tennant Creek and Cloncurry-Mount Isa), this "
+            "prototype can test whether broad mineral-system proxies rank known IOCG districts "
+            "above the regional background and can expose obvious overfitting (such as "
+            "`all_families` collapsing on sparse alteration layers in Fold 4). It **cannot** "
+            "reliably distinguish small AUC differences between top-performing models (the top two "
+            "models' 95% deposit-bootstrap and block-bootstrap CIs overlap), cannot support "
+            "fine-grained feature selection or hyperparameter tuning, and cannot guarantee "
+            "transferability to greenfield areas outside these two well-mapped districts—"
+            "especially because unlabelled cells include both true barren ground and undiscovered "
+            "deposits.",
         ]
     )
+
+    # 13. Target sensitivity to high-risk families (T1a, T3, S4, S5)
+    exp_bl_path = art_dir / "explain_baseline.parquet"
+    dep_path = art_dir / "deposits.parquet"
+    if exp_bl_path.exists():
+        from scipy.spatial import cKDTree
+
+        vg = grid_df[grid_df["in_study_area"]].reset_index(drop=True)
+        vf = features_df[grid_df["in_study_area"].to_numpy()].reset_index(drop=True)
+        weights = {k: v for k, v in cfg.baseline_weights.weights.items()}
+        eps = cfg.baseline_weights.eps
+        s_all = compute_baseline_scores(vf, COMPONENT_FAMILIES, weights, eps=eps)
+        comp_nhr = {
+            c: [f for f in fams if f not in HIGH_RISK_FAMILIES]
+            for c, fams in COMPONENT_FAMILIES.items()
+        }
+        s_nhr = compute_baseline_scores(vf, comp_nhr, weights, eps=eps)
+        pct_all = s_all.rank(method="average", pct=True) * 100.0
+        pct_nhr = s_nhr.rank(method="average", pct=True) * 100.0
+
+        n_top5 = max(1, int(len(vf) * 0.05))
+        top5_all = set(vf.loc[s_all.nlargest(n_top5).index, "cell_id"])
+        top5_nhr = set(vf.loc[s_nhr.nlargest(n_top5).index, "cell_id"])
+        ov_n = len(top5_all & top5_nhr)
+        ov_pct = 100.0 * ov_n / n_top5
+
+        exp_bl = pd.read_parquet(exp_bl_path).set_index("cell_id")
+        if dep_path.exists():
+            deps = pd.read_parquet(dep_path)
+            dep_xy = deps[["cell_id"]].merge(vg[["cell_id", "x_m", "y_m"]], on="cell_id").dropna()
+            dep_tree = cKDTree(dep_xy[["x_m", "y_m"]].to_numpy(dtype=np.float64))
+            dists_km = (
+                dep_tree.query(vg[["x_m", "y_m"]].to_numpy(dtype=np.float64), k=1)[0] / 1000.0
+            )
+        else:
+            dists_km = np.full(len(vg), 1e6)
+
+        cand_idx = np.where(dists_km >= 10.0)[0]
+        order = cand_idx[np.argsort(s_all.to_numpy()[cand_idx])[::-1]]
+        sel_idx: list[int] = []
+        x_m = vg["x_m"].to_numpy(dtype=np.float64)
+        y_m = vg["y_m"].to_numpy(dtype=np.float64)
+        for idx in order:
+            if sel_idx:
+                dx = x_m[sel_idx] - x_m[idx]
+                dy = y_m[sel_idx] - y_m[idx]
+                if np.any(dx * dx + dy * dy < 20_000.0**2):
+                    continue
+            sel_idx.append(int(idx))
+            if len(sel_idx) >= 10:
+                break
+
+        hr_set = set(HIGH_RISK_FAMILIES)
+        lines.extend(
+            [
+                "",
+                "## 13. Target Sensitivity to High-Risk Families",
+                "",
+                f"- **Top 5% cell overlap** (`baseline_all_18` vs `baseline_no_high_risk`, "
+                f"excluding `S4, S5, T1a, T3`): **{ov_n:,} / {n_top5:,}** (**{ov_pct:.1f}%**).",
+            ]
+        )
+        t_rows: list[str] = []
+        n_hr_top3 = 0
+        for r_idx, idx in enumerate(sel_idx, start=1):
+            cid = str(vg.iloc[idx]["cell_id"])
+            drv_str = str(exp_bl.loc[cid, "top_3_drivers"])
+            top_fams = [tok.split(" ")[0] for tok in drv_str.split("; ") if tok]
+            has_hr = any(f in hr_set for f in top_fams)
+            if has_hr:
+                n_hr_top3 += 1
+            p_a = float(pct_all.iloc[idx])
+            p_n = float(pct_nhr.iloc[idx])
+            t_rows.append(
+                f"| {r_idx} | `{cid}` | {', '.join(top_fams)} | {'yes' if has_hr else 'no'} | "
+                f"{p_a:.2f} | {p_n:.2f} ({p_n - p_a:+.2f}) |"
+            )
+        lines.extend(
+            [
+                f"- **Current top 10 targets with `T1a`, `T3`, `S4`, or `S5` in top-3 drivers**: "
+                f"**{n_hr_top3} / {len(sel_idx)}**.",
+                "",
+                "| Rank | Cell ID | Top-3 Drivers | High-Risk in Top-3? | Pct (`all_18`) | "
+                "Pct (`no_high_risk`) |",
+                "|---:|---|---|---|---:|---:|",
+                *t_rows,
+            ]
+        )
 
     out_path = cfg.paths.docs_dir / "validation.md"
     out_path.parent.mkdir(parents=True, exist_ok=True)
