@@ -20,7 +20,7 @@ There are deliberately **no** tools for drilling, assays, grade/tonnage, land te
 
 ## System Prompt & Groundedness Verification
 
-- **Prompt** ([prompts.py](file:///d:/13.my-startups/GeoMineAI/apps/api/src/geomine_api/analyst/prompts.py), `PROMPT_VERSION = "1.0.0"`): Encodes 11 rules covering tool-only data access, verbatim number copying, out-of-scope refusals, relative-ranking semantics, `confidence` = data-coverage definition, `baseline` vs `logreg` caveats, prompt-injection defense, and unnumbered geological background labelling.
+- **Prompt** ([prompts.py](file:///d:/13.my-startups/GeoMineAI/apps/api/src/geomine_api/analyst/prompts.py), `PROMPT_VERSION = "1.2.1"`): Encodes 12 rules covering tool-only data access, verbatim number copying, out-of-scope refusals, relative-ranking semantics, `confidence` = data-coverage definition, `baseline` vs `logreg` caveats, prompt-injection defense, and unnumbered geological background labelling.
 - **Groundedness checker** ([grounding.py](file:///d:/13.my-startups/GeoMineAI/apps/api/src/geomine_api/analyst/grounding.py)):
   - Extracts every number from the final answer after stripping URLs, cell IDs (`c_374_399`), family codes (`P3`, `T1b`, `D2`, etc.), model versions, and list markers, and normalizing number words (`zero`–`twenty`), unicode minus, and ranges (`10-20`).
   - Checks each number against numeric leaves and array lengths in the conversation's tool outputs, user messages, and `context.selected_point` (supporting rounding `round(t, d) == a`, `|a - t| <= 0.5 * 10^-d`, and `t * 100` for percentages/0–100 scales).

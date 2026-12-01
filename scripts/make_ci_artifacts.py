@@ -12,13 +12,14 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from geomine.features.registry import COMPONENT_FAMILIES, FAMILY_REGISTRY
+from geomine.layers_render import LEGEND_TEXT, PALETTE_STOPS, VIRIDIS_CMAP
 from pyproj import Transformer
 
 
-def _solid_rgba_png(width: int, height: int, rgba: tuple[int, int, int, int]) -> bytes:
-    """Encode a minimal solid-colour RGBA PNG without Pillow."""
-    raw_row = b"\x00" + bytes(rgba) * width
-    raw = raw_row * height
+def _rgba_array_png(rgba: np.ndarray) -> bytes:
+    """Encode an (H, W, 4) uint8 RGBA array as PNG without Pillow."""
+    height, width, _ = rgba.shape
+    raw = b"".join(b"\x00" + rgba[y].tobytes() for y in range(height))
 
     def chunk(tag: bytes, data: bytes) -> bytes:
         crc = zlib.crc32(tag + data) & 0xFFFFFFFF
@@ -200,8 +201,33 @@ def build_ci_artifacts(art_dir: Path) -> None:
         }
     ).to_parquet(art_dir / "ga_baseline.parquet", index=False)
 
-    (layers_dir / "baseline.png").write_bytes(_solid_rgba_png(16, 16, (220, 60, 40, 255)))
-    bounds = [[float(lat.min()), float(lon.min())], [float(lat.max()), float(lon.max())]]
+    south, west = float(lat.min()), float(lon.min())
+    north, east = float(lat.max()), float(lon.max())
+    bounds = [[south, west], [north, east]]
+
+    png_w, png_h = 128, 128
+    px_lons = np.linspace(west, east, png_w)
+    y_min = float(np.log(np.tan(np.pi / 4.0 + np.radians(south) / 2.0)))
+    y_max = float(np.log(np.tan(np.pi / 4.0 + np.radians(north) / 2.0)))
+    py_merc = np.linspace(y_max, y_min, png_h)
+    px_lats = np.degrees(2.0 * np.arctan(np.exp(py_merc)) - np.pi / 2.0)
+    lon_img, lat_img = np.meshgrid(px_lons, px_lats)
+    qx_m, qy_m = t_m.transform(lon_img.ravel(), lat_img.ravel())
+    cell_size_m = 50000.0
+    minx = float(x_m.min() - 0.5 * cell_size_m)
+    maxy = float(y_m.max() + 0.5 * cell_size_m)
+    px_cols = np.floor((qx_m - minx) / cell_size_m).astype(np.int64)
+    px_rows = np.floor((maxy - qy_m) / cell_size_m).astype(np.int64)
+    in_bounds = (px_rows >= 0) & (px_rows < nrows) & (px_cols >= 0) & (px_cols < ncols)
+    safe_rows = np.clip(px_rows, 0, nrows - 1)
+    safe_cols = np.clip(px_cols, 0, ncols - 1)
+    pct_vals = exp_bl["percentile"][safe_rows * ncols + safe_cols] / 100.0
+    rgba_float = VIRIDIS_CMAP(np.clip(pct_vals.reshape(png_h, png_w), 0.0, 1.0))
+    rgba_uint8 = np.empty((png_h, png_w, 4), dtype=np.uint8)
+    rgba_uint8[..., :3] = np.clip(np.round(rgba_float[..., :3] * 255.0), 0, 255).astype(np.uint8)
+    rgba_uint8[..., 3] = np.where(in_bounds.reshape(png_h, png_w), 215, 0)
+    (layers_dir / "baseline.png").write_bytes(_rgba_array_png(rgba_uint8))
+
     (layers_dir / "layers.json").write_text(
         json.dumps(
             [
@@ -210,9 +236,10 @@ def build_ci_artifacts(art_dir: Path) -> None:
                     "title": "Baseline Prospectivity",
                     "description": "Synthetic CI fixture",
                     "bounds": bounds,
-                    "legend": "percentile within study area: a relative ranking, not a probability",
-                    "width": 16,
-                    "height": 16,
+                    "legend": LEGEND_TEXT,
+                    "palette": PALETTE_STOPS,
+                    "width": png_w,
+                    "height": png_h,
                 }
             ]
         ),

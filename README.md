@@ -50,7 +50,7 @@ Key conclusions:
 - **Baseline stability & caveat**: The zero-tuning `baseline` is stable across buffered CV (`0.920`) and per-district checks (`0.800–0.975`), **but** its inputs are GA criterion layers and may embed deposit knowledge.
 - **Disclosures**:
   - Equal baseline weights (`0.25` each) were set in [baseline_weights.yaml](config/baseline_weights.yaml) in `d022ea8` and `eps = 0.05` in `3fb70bf`, before any evaluation.
-  - `no_high_risk` was selected as the primary LR ablation *after* observing spatial CV results.
+  - `no_high_risk` was selected as the headline regression variant *after* observing spatial CV results.
   - GA's `IOCG_C` shares direct input layers (`D3`, `S6`) with our features.
 
 See [docs/validation.md](docs/validation.md) for deposit- vs block-level CIs, repeat variation, tie plateaus, the invalid random-split CV contrast, baseline ablations, district-level LR coefficients, and failure analysis, and [success_rate_curves.png](docs/figures/success_rate_curves.png) for the pooled success-rate curves.
@@ -96,7 +96,7 @@ The `/ask` endpoint and Analyst UI panel use any OpenAI-compatible `/chat/comple
 
 ## Limitations & Next Week
 
-- **Limitations**: Positive-unlabelled labels (`25` positive cells in `8` blocks across `2` districts); `0` = "no evidence" conflates true absence with missing survey coverage (tracked via `confidence` = data coverage); `logreg` does not transfer across districts; `baseline` inputs are GA criterion layers; live LLM eval is pending `.env` key configuration.
+- **Limitations**: Positive-unlabelled labels (`25` positive cells in `8` blocks across `2` districts); `0` = "no evidence" conflates true absence with missing survey coverage (tracked via `confidence` = data coverage); `logreg` does not transfer across districts; `baseline` inputs are GA criterion layers; latest live LLM eval (`20261130T032336Z`, `openrouter/free`, prompt `1.1.1`) passed `7/10` questions (re-run needed for prompt `1.2.1`).
 - **Next week**: Run 3-repeat live LLM and held-out evaluations; add district-balanced target quotas to `/targets`; test spatial-regularized GAMs / PU bagging; cache per-family intermediate rasters.
 
 ## Documentation
