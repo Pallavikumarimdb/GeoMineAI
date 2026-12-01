@@ -19,6 +19,8 @@ FROM python:3.11-slim AS dev
 RUN useradd --create-home --shell /bin/bash geomine
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
+COPY --from=builder /app/packages/core/src /app/packages/core/src
+COPY --from=builder /app/apps/api/src /app/apps/api/src
 COPY config /app/config
 
 ENV PATH="/app/.venv/bin:$PATH" \

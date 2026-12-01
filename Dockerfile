@@ -27,6 +27,8 @@ FROM python:3.11-slim AS app
 RUN useradd --create-home --shell /bin/bash geomine
 WORKDIR /app
 COPY --from=py-builder /app/.venv /app/.venv
+COPY --from=py-builder /app/packages/core/src /app/packages/core/src
+COPY --from=py-builder /app/apps/api/src /app/apps/api/src
 COPY --from=web-builder /web/dist /app/static
 COPY config /app/config
 
