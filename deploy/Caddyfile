@@ -1,0 +1,8 @@
+{$DOMAIN::80} {
+	encode gzip zstd
+
+	reverse_proxy app:8000 {
+		# Disable buffering so /ask SSE tokens stream immediately
+		flush_interval -1
+	}
+}

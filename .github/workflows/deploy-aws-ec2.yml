@@ -1,0 +1,157 @@
+name: Deploy to AWS EC2
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sync_artifacts:
+        description: "Sync artifacts from S3 before restarting"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: deploy-aws-ec2
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify Python & Web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v4
+      - name: Install Python workspace
+        run: uv sync --all-packages --all-extras
+
+      - name: Lint & test Python
+        run: |
+          uv run ruff check packages/ apps/
+          uv run ruff format --check packages/ apps/
+          uv run pytest -m "not integration"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Lint, typecheck, & test Web
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm test
+
+  build-and-push:
+    name: Build & Push to ECR
+    needs: verify
+    runs-on: ubuntu-latest
+    outputs:
+      ecr_registry: ${{ steps.login-ecr.outputs.registry }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION || secrets.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build & push app image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          target: app
+          push: true
+          tags: |
+            ${{ steps.login-ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY || secrets.ECR_REPOSITORY }}:${{ github.sha }}
+            ${{ steps.login-ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY || secrets.ECR_REPOSITORY }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to EC2
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || secrets.AWS_REGION }}
+      ECR_REGISTRY: ${{ needs.build-and-push.outputs.ecr_registry }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY || secrets.ECR_REPOSITORY }}
+      ARTIFACTS_S3_BUCKET: ${{ vars.ARTIFACTS_S3_BUCKET || secrets.ARTIFACTS_S3_BUCKET }}
+      IMAGE_TAG: ${{ github.sha }}
+      SYNC_ARTIFACTS: ${{ inputs.sync_artifacts != false && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare SSH key
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/ec2_deploy.pem
+          chmod 600 ~/.ssh/ec2_deploy.pem
+
+      - name: Sync compose, config, & Caddyfile to EC2
+        run: |
+          EC2_TARGET="${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}"
+          SSH_OPTS="-i ~/.ssh/ec2_deploy.pem -o StrictHostKeyChecking=accept-new"
+          ssh $SSH_OPTS "$EC2_TARGET" "mkdir -p /opt/geomine/artifacts /opt/geomine/config /opt/geomine/deploy"
+          scp $SSH_OPTS docker-compose.prod.yml "$EC2_TARGET:/opt/geomine/docker-compose.prod.yml"
+          scp $SSH_OPTS deploy/Caddyfile "$EC2_TARGET:/opt/geomine/deploy/Caddyfile"
+          scp $SSH_OPTS -r config/. "$EC2_TARGET:/opt/geomine/config/"
+
+      - name: Pull image, sync S3 artifacts, & restart stack
+        run: |
+          EC2_TARGET="${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}"
+          SSH_OPTS="-i ~/.ssh/ec2_deploy.pem -o StrictHostKeyChecking=accept-new"
+          ssh $SSH_OPTS "$EC2_TARGET" bash -s <<EOF
+          set -euo pipefail
+          cd /opt/geomine
+
+          # Ensure .env exists (compose reads it for runtime vars)
+          touch .env
+
+          # Login to ECR using EC2 instance role
+          aws ecr get-login-password --region "${AWS_REGION}" \
+            | docker login --username AWS --password-stdin "${ECR_REGISTRY}"
+
+          # Sync artifacts from S3 if configured
+          if [ "${SYNC_ARTIFACTS}" = "true" ] && [ -n "${ARTIFACTS_S3_BUCKET}" ]; then
+            aws s3 sync "s3://${ARTIFACTS_S3_BUCKET}" /opt/geomine/artifacts --delete
+          fi
+
+          export ECR_REGISTRY="${ECR_REGISTRY}"
+          export ECR_REPOSITORY="${ECR_REPOSITORY}"
+          export IMAGE_TAG="${IMAGE_TAG}"
+
+          docker compose -f docker-compose.prod.yml pull
+          docker compose -f docker-compose.prod.yml up -d --remove-orphans
+
+          # Wait for API healthcheck
+          for i in \$(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/health; then
+              echo ""
+              echo "Healthcheck passed."
+              docker image prune -f
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -f docker-compose.prod.yml logs --tail=50 app
+          exit 1
+          EOF
+
+      - name: Clean up SSH key
+        if: always()
+        run: rm -f ~/.ssh/ec2_deploy.pem

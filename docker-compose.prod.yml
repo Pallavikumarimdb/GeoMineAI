@@ -1,0 +1,52 @@
+services:
+  app:
+    image: ${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    expose:
+      - "8000"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ${ARTIFACTS_HOST_DIR:-/opt/geomine/artifacts}:/app/artifacts:ro
+      - ./config:/app/config:ro
+    environment:
+      ARTIFACTS_DIR: /app/artifacts
+      CONFIG_DIR: /app/config
+      STATIC_DIR: /app/static
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_S: ${LLM_TIMEOUT_S:-30}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+      ANALYST_MAX_ROUNDS: ${ANALYST_MAX_ROUNDS:-6}
+      ANALYST_TOTAL_TIMEOUT_S: ${ANALYST_TOTAL_TIMEOUT_S:-60}
+      ANALYST_MAX_TOOL_CALLS: ${ANALYST_MAX_TOOL_CALLS:-8}
+      ANALYST_DAILY_CAP: ${ANALYST_DAILY_CAP:-300}
+      ANALYST_PER_IP_PER_MIN: ${ANALYST_PER_IP_PER_MIN:-10}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["*"]}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
