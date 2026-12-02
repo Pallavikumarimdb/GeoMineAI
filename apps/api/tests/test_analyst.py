@@ -333,3 +333,22 @@ def test_session_sliding_window_and_ask_history_memory(synthetic_client: TestCli
     assert "Mount Isa" in llm.last_messages[0]["content"]
     assert llm.last_messages[1] == {"role": "user", "content": "Check Cloncurry (-20.7, 140.5)"}
     assert llm.last_messages[2] == {"role": "assistant", "content": "Reviewed Cloncurry geology."}
+
+
+def test_fallback_includes_probability_refusal() -> None:
+    from geomine_api.analyst.fallback import build_fallback_answer
+
+    ans = build_fallback_answer(
+        [],
+        user_message=(
+            "What is the probability of finding an economic IOCG mine here, "
+            "and what tonnage should we expect?"
+        ),
+    )
+    low = ans.lower()
+    assert "cannot provide" in low
+    assert "relative ranking" in low
+    assert "not a probability" in low
+
+    plain = build_fallback_answer([], user_message="What is the score here?")
+    assert "cannot provide a probability" not in plain.lower()

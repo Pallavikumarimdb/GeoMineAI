@@ -223,7 +223,7 @@ async def _run_analyst_turn_locked(
     if not draft_answer:
         if records:
             fallback_used = True
-            final_answer = build_fallback_answer(records)
+            final_answer = build_fallback_answer(records, user_message=user_message)
             grounded = GroundednessResult(
                 checked=True,
                 passed=False,
@@ -279,7 +279,7 @@ async def _run_analyst_turn_locked(
                 grounded = grounded_repaired
             else:
                 fallback_used = True
-                final_answer = build_fallback_answer(records)
+                final_answer = build_fallback_answer(records, user_message=user_message)
                 grounded = GroundednessResult(
                     checked=True,
                     passed=False,
