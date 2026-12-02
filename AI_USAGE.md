@@ -14,17 +14,17 @@ This file records how AI assistance was used across every phase of GeoMine, what
 - **Web Mercator (`EPSG:3857`) & driver text**: Caught `EPSG:4326` ~4 km overlay stretch, switched PNGs to `EPSG:3857`, rewrote `T2` and driver templates to match `layers.yaml` literally, and fixed `"(below typical, +0.000)"` -> `"(typical, +0.000)"`.
 - **Linux `OpenFileGDB` raster support & UI redesign**: Required cold Linux container testing (uncovering missing `OpenFileGDB` raster support in PyPI's `rasterio` wheel and switching `pipeline` to `ghcr.io/osgeo/gdal:ubuntu-small-3.9.2`), rejected real Chrome remote debugging in favor of bundled Playwright Chromium, and directed the obsidian studio UI redesign.
 
-## Hours Log by Phase
+## Hours Log by Phase (Rough Estimate)
 | Phase | Scope | Hours |
 |---|---|---:|
-| 0–1 | Scaffold, GA download, GDB/Excel inventory | |
-| 2–3 | `EPSG:3577` grid, labels, 18 feature families, baseline | |
-| 4–6 | Spatial block CV, buffered/LODO diagnostics, tie fixes, `validation.md` | |
-| 7 | FastAPI service, `EPSG:3857` overlays, OpenAPI, Docker | |
-| 8 | React + Leaflet SPA, studio theme redesign, Playwright E2E | |
-| 9 | Grounded AI analyst, `grounding.py`, `eval/` harness, Linux cold-run | |
-| 10 | `REPORT.md`, `make_report_numbers.py`, clean-clone verification, video script | |
-| **Total** | | |
+| 0–1 | Scaffold, GA download, GDB/Excel inventory | ~2.5 |
+| 2–3 | `EPSG:3577` grid, labels, 18 feature families, baseline | ~4.0 |
+| 4–6 | Spatial block CV, buffered/LODO diagnostics, tie fixes, `validation.md` | ~5.0 |
+| 7 | FastAPI service, `EPSG:3857` overlays, OpenAPI, Docker | ~4.5 |
+| 8 | React + Leaflet SPA, studio theme redesign, Playwright E2E | ~4.5 |
+| 9 | Grounded AI analyst, `grounding.py`, `eval/` harness, Linux cold-run | ~4.0 |
+| 10 | `REPORT.md`, `make_report_numbers.py`, clean-clone verification, video script | ~2.5 |
+| **Total** | | **~27.0** |
 
 ## Decisions Made Against Agent Output
 1. **Rejected widening deposit labels** to secondary types (`Mount Colin`) to keep label purity.

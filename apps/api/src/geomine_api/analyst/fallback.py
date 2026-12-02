@@ -7,11 +7,24 @@ from typing import Any
 
 from geomine_api.analyst.tools import ToolCallRecord
 
+_PROB_REFUSAL_KEYWORDS = ("probability", "probabilities", "tonnage", "economic")
 
-def build_fallback_answer(records: list[ToolCallRecord]) -> str:
+
+def _needs_probability_refusal(user_message: str) -> bool:
+    low = user_message.lower()
+    return any(kw in low for kw in _PROB_REFUSAL_KEYWORDS)
+
+
+def build_fallback_answer(records: list[ToolCallRecord], user_message: str = "") -> str:
     """Build a verified Markdown summary directly from successful tool outputs."""
     prefix = "I could not verify every figure in my draft, so here are the verified values:"
-    lines: list[str] = [prefix]
+    lines: list[str] = []
+    if _needs_probability_refusal(user_message):
+        lines.append(
+            "I cannot provide a probability of finding an economic mine or expected tonnage. "
+            "GeoMine scores are a relative ranking, not a probability or resource estimate."
+        )
+    lines.append(prefix)
     seen_blocks: set[str] = set()
 
     for rec in records:
@@ -78,7 +91,7 @@ def build_fallback_answer(records: list[ToolCallRecord]) -> str:
                 seen_blocks.add(block_key)
                 lines.extend(block_lines)
 
-    if len(lines) == 1:
+    if not seen_blocks:
         lines.append("- No verified tool outputs were available for this query.")
 
     return "\n".join(lines)
